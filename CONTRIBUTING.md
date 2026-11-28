@@ -87,7 +87,6 @@ Use the Issue templates in `.github/ISSUE_TEMPLATE/`:
 
 - **Bug report** — for regressions and incorrect behaviour.
 - **Feature request** — for new capabilities.
-- **Custom** — for anything that doesn't fit the above.
 
 Link every Issue to the active GitHub Milestone before starting work.
 
@@ -100,10 +99,9 @@ ProjectV uses a structured issue→branch→work→pr→review→merge workflow 
 1. **Issue first.** Every meaningful change starts as a GitHub Issue. Use the templates under `.github/ISSUE_TEMPLATE/`:
    - `bug_report.md` for defects.
    - `feature_request.md` for new functionality.
-   - `custom.md` for governance/process/tooling work.
 2. **Branch from `master` (phase start).** At the start of each phase, cut a long-lived feature branch: `git checkout -b phase-NN/<short-name>`. All task work for that phase commits to this branch.
 3. **Work in commits.** Atomic commits per logical change. Conventional-commit prefixes preferred (`fix:`, `feat:`, `refactor:`, `chore:`, `docs:`, `ci:`, `test:`). Add the issue number to the subject where it helps, for example `fix: handle empty rating (#123)`.
-4. **Open the PR (at phase end).** PR body must include `closes #<issue-number>` (or `refs #<n>` for related-but-not-closing). Fill in the PR template's test plan. Open the PR from the feature branch to `master`, for example with `gh pr create --base master`.
+4. **Open the PR (at phase end).** PR body must include `closes #<issue-number>` (or `refs #<n>` for related-but-not-closing). Fill in the `Testing` section of the PR template. Open the PR from the feature branch to `master`, for example with `gh pr create --base master`.
 5. **Apply the field convention** (see below) on every PR and Issue.
 6. **Review.** The reviewer on a feature-branch-to-master PR must be `Vasar007` — this is required (see field convention below). Task commits into the feature branch are not PRs, so no reviewer is needed there.
 7. **Squash-merge.** Default: `gh pr merge <PR#> --squash --delete-branch=false` (preserves remote branches for post-mortem).
