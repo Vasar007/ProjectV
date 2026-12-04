@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file provides guidance to coding agents when working with code in this repository. `CLAUDE.md` imports it for Claude Code.
+This file provides guidance to coding agents when working with code in this repository.
 
 ## Project Overview
 
