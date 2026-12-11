@@ -11,17 +11,19 @@ The code is in `Sources/`. Run each command below from the repo root.
 ## Build & Test
 
 ```shell
-dotnet restore Sources
-dotnet build   Sources/ProjectV.sln                                    # cross-platform solution
-dotnet build   Sources/ProjectV.Desktop.sln                            # with the WPF DesktopApp, Windows only
-dotnet build   Sources/Libraries/ProjectV.Core/ProjectV.Core.csproj    # single project
-dotnet test    Sources/ProjectV.sln                                    # all C# tests
-dotnet test    Sources/ProjectV.sln --filter "FullyQualifiedName~MyTestMethod"
-# F# tests run separately (the .fsproj test discovery does not pick them up from the .sln):
-dotnet test    Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj
-dotnet format  Sources/ProjectV.sln --severity warn --verify-no-changes  # style gate of CI
+dotnet restore Sources/ProjectV.sln
+dotnet build   Sources/ProjectV.sln --configuration Release --no-restore
+dotnet test    Sources/ProjectV.sln --configuration Release --no-build    # all C# tests
+dotnet test    Sources/ProjectV.sln --configuration Release --no-build --filter "FullyQualifiedName~MyTestMethod"
+# F# tests: the .sln test run does not find them. Run them after the solution build:
+dotnet test    Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj --configuration Release --no-build -p:Platform=x64
+dotnet format  Sources/ProjectV.sln --severity warn --verify-no-changes   # style gate of CI
+# Windows only, with the WPF DesktopApp:
+dotnet restore Sources/ProjectV.Desktop.sln
+dotnet build   Sources/ProjectV.Desktop.sln --configuration Release --no-restore
 ```
 
+- Build and test through a solution. The project references use `$(SolutionDir)`, and only a solution build sets it.
 - `Sources/ProjectV.sln` holds every project except `ProjectV.DesktopApp`. The desktop app targets `net10.0-windows` and uses WPF, so it is only in `Sources/ProjectV.Desktop.sln`.
 - Both solutions have only the `x64` platform (`Debug|x64` and `Release|x64`).
 - CI: `.github/workflows/build.yml` and `.github/workflows/codeql-analysis.yml`.
