@@ -75,7 +75,8 @@ dotnet format Sources/ProjectV.sln --severity warn --verify-no-changes
 
 ## Code Style
 
-- **EditorConfig:** `.editorconfig` at `Sources/.editorconfig` is authoritative. Key rules: UTF-8 with BOM, 4-space indent, `System.*` usings first, block-scoped namespaces.
+- **EditorConfig:** `.editorconfig` at `Sources/.editorconfig` is authoritative. Key rules: UTF-8 with BOM, 4-space indent, `System.*` usings first.
+- **Namespaces:** The code uses block-scoped namespaces. No `.editorconfig` rule sets this, so follow the files around your change.
 - **Warnings as errors:** `TreatWarningsAsErrors=true` is global. Do not suppress warnings to make a build pass — fix the root cause.
 - **Central Package Management (CPM):** New NuGet packages add a `<PackageVersion>` entry in `Sources/Directory.Packages.props`. Individual `.csproj` files declare `<PackageReference Include="..." />` **without** a `Version` attribute.
 - **Platforms:** `x64` only. Never add `AnyCPU` configurations.
