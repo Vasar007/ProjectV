@@ -53,29 +53,33 @@ All commands are run from the **repo root** (the directory containing this file)
 
 ```shell
 # Restore NuGet packages
-dotnet restore Sources
+dotnet restore Sources/ProjectV.sln
 
 # Build the cross-platform solution (Linux + Windows)
-dotnet build Sources/ProjectV.sln
+dotnet build Sources/ProjectV.sln --configuration Release --no-restore
 
-# Build the Windows-only solution (includes WPF DesktopApp; Windows only)
-dotnet build Sources/ProjectV.Desktop.sln
+# Restore and build the Windows-only solution (includes WPF DesktopApp; Windows only)
+dotnet restore Sources/ProjectV.Desktop.sln
+dotnet build Sources/ProjectV.Desktop.sln --configuration Release --no-restore
 
 # Run all C# tests
-dotnet test Sources/ProjectV.sln
+dotnet test Sources/ProjectV.sln --configuration Release --no-build
 
-# Run F# tests (separate step — not picked up by solution-level test discovery)
-dotnet test Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj
+# Run F# tests after the solution build (the solution test run does not find them)
+dotnet test Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj --configuration Release --no-build -p:Platform=x64
 
 # Check code style (must produce no changes; mirrors the CI gate)
 dotnet format Sources/ProjectV.sln --severity warn --verify-no-changes
 ```
 
+Build and test through a solution. The project references use `$(SolutionDir)`, and only a solution build sets it.
+
 **SDK requirement:** .NET 10 SDK is required locally. The WPF DesktopApp (`ProjectV.Desktop.sln`) requires Windows.
 
 ## Code Style
 
-- **EditorConfig:** `.editorconfig` at `Sources/.editorconfig` is authoritative. Key rules: UTF-8 with BOM, 4-space indent, `System.*` usings first, block-scoped namespaces.
+- **EditorConfig:** `.editorconfig` at `Sources/.editorconfig` is authoritative. Key rules: UTF-8 with BOM, 4-space indent, `System.*` usings first.
+- **Namespaces:** The code uses block-scoped namespaces. No `.editorconfig` rule sets this, so follow the files around your change.
 - **Warnings as errors:** `TreatWarningsAsErrors=true` is global. Do not suppress warnings to make a build pass — fix the root cause.
 - **Central Package Management (CPM):** New NuGet packages add a `<PackageVersion>` entry in `Sources/Directory.Packages.props`. Individual `.csproj` files declare `<PackageReference Include="..." />` **without** a `Version` attribute.
 - **Platforms:** `x64` only. Never add `AnyCPU` configurations.
