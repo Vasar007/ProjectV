@@ -6,7 +6,7 @@ using ProjectV.Core.Services.Clients;
 using ProjectV.Models.WebServices.Requests;
 using ProjectV.Models.WebServices.Responses;
 
-namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs
+namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
 {
     internal sealed class StubCommunicationServiceClient : ICommunicationServiceClient
     {

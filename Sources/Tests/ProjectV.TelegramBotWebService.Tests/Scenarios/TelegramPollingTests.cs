@@ -9,7 +9,7 @@ using AwesomeAssertions.Execution;
 using Microsoft.Extensions.Options;
 using ProjectV.Configuration.Options;
 using ProjectV.TelegramBotWebService.Options;
-using ProjectV.TelegramBotWebService.Tests.Helpers.Stubs;
+using ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram;
 using ProjectV.TelegramBotWebService.v1.Domain;
 using ProjectV.TelegramBotWebService.v1.Domain.Bot;
 using ProjectV.TelegramBotWebService.v1.Domain.Handlers;

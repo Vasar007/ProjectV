@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using ProjectV.Models.Data;
 
-namespace ProjectV.Crawlers.Tests
+namespace ProjectV.Crawlers.Tests.Helpers.Stubs.Crawlers
 {
     internal sealed class StubCrawler : ICrawler
     {

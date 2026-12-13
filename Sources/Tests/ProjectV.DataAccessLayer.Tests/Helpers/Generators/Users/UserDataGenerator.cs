@@ -2,7 +2,7 @@
 using ProjectV.DataAccessLayer.Services.Tokens.Models;
 using ProjectV.DataAccessLayer.Services.Users.Models;
 
-namespace ProjectV.DataAccessLayer.Tests.Helpers.Generators
+namespace ProjectV.DataAccessLayer.Tests.Helpers.Generators.Users
 {
     internal sealed class UserDataGenerator
     {

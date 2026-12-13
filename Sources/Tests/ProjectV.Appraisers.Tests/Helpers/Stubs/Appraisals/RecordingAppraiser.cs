@@ -2,7 +2,7 @@
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 
-namespace ProjectV.Appraisers.Tests.Helpers.Stubs
+namespace ProjectV.Appraisers.Tests.Helpers.Stubs.Appraisals
 {
     internal sealed class RecordingAppraiser : IAppraiser
     {

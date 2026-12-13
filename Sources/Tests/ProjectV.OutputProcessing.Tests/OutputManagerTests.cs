@@ -8,6 +8,7 @@ using ProjectV.IO.Output;
 using ProjectV.IO.Output.WebService;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.OutputProcessing.Tests.Helpers.Stubs.Outputters;
 using Xunit;
 
 namespace ProjectV.OutputProcessing.Tests
