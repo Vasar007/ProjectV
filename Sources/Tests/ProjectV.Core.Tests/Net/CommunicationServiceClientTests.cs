@@ -62,10 +62,13 @@ namespace ProjectV.Core.Tests.Net
             // Arrange.
             const string access = "sample-access";
             const string refresh = "sample-refresh";
+            var now = DateTime.UtcNow;
+            var accessExpiry = now.AddHours(1);
+            var refreshExpiry = now.AddDays(1);
             string response = new JObject
             {
-                ["AccessToken"] = new JObject { ["Token"] = access, ["ExpiryDateUtc"] = "2030-01-01T10:00:00Z" },
-                ["RefreshToken"] = new JObject { ["Token"] = refresh, ["ExpiryDateUtc"] = "2030-01-02T10:00:00Z" },
+                ["AccessToken"] = new JObject { ["Token"] = access, ["ExpiryDateUtc"] = accessExpiry },
+                ["RefreshToken"] = new JObject { ["Token"] = refresh, ["ExpiryDateUtc"] = refreshExpiry },
             }.ToString();
             using var handler = CreateHandler(HttpStatusCode.OK, response);
             var factory = CreateFactory(handler);
@@ -87,7 +90,9 @@ namespace ProjectV.Core.Tests.Net
             body.Value<string>("Password").Should().Be(Password);
             result.IsSuccess.Should().BeTrue();
             (result.Ok?.AccessToken?.Token).Should().Be(access);
+            (result.Ok?.AccessToken?.ExpiryDateUtc).Should().Be(accessExpiry);
             (result.Ok?.RefreshToken?.Token).Should().Be(refresh);
+            (result.Ok?.RefreshToken?.ExpiryDateUtc).Should().Be(refreshExpiry);
         }
 
         [Fact]
