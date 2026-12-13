@@ -20,7 +20,7 @@ namespace ProjectV.DataAccessLayer.Services.Tokens.Models
         [Required]
         [Column("user_name")]
         internal Guid UserId { get; }
-        public UserId WrappedUserId { get; }
+        public UserId WrappedUserId => ProjectV.Models.Users.UserId.Wrap(UserId);
 
         [Required]
         [Column("token_hash")]
@@ -48,7 +48,7 @@ namespace ProjectV.DataAccessLayer.Services.Tokens.Models
             DateTime expiryDate)
         {
             Id = id.ThrowIfEmpty(nameof(id));
-            UserId = userId;
+            UserId = userId.ThrowIfEmpty(nameof(userId));
             TokenHash = tokenHash.ThrowIfNullOrWhiteSpace(nameof(tokenHash));
             TokenSalt = tokenSalt.ThrowIfNullOrWhiteSpace(nameof(tokenSalt));
             Ts = ts;
