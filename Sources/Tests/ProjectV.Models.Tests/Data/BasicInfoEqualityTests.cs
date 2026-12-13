@@ -9,6 +9,16 @@ namespace ProjectV.Models.Tests.Data
     [Trait("Category", "Unit")]
     public sealed class BasicInfoEqualityTests
     {
+        private const int ItemId = 42;
+        private const string Title = "Arrival";
+        private const int VoteCount = 100;
+        private const double VoteAverage = 8.0;
+        private const double BoundaryBaseline = 0.0;
+
+        public BasicInfoEqualityTests()
+        {
+        }
+
         #region Equality Tests
 
         [Theory]
@@ -17,9 +27,10 @@ namespace ProjectV.Models.Tests.Data
         public void Equals_WithinVoteTolerance_MatchesTheSameDictionaryKey(double difference)
         {
             // Arrange.
-            var original = CreateItem(42, "Arrival", 100, 8.0);
-            var copy = CreateItem(42, "Arrival", 100, 8.0 + difference);
-            var ratings = new Dictionary<BasicInfo, double> { [original] = 9.5 };
+            const double expectedRating = 9.5;
+            var original = CreateItem(ItemId, Title, VoteCount, VoteAverage);
+            var copy = CreateItem(ItemId, Title, VoteCount, VoteAverage + difference);
+            var ratings = new Dictionary<BasicInfo, double> { [original] = expectedRating };
 
             // Act.
             bool found = ratings.TryGetValue(copy, out double rating);
@@ -27,16 +38,21 @@ namespace ProjectV.Models.Tests.Data
             // Assert.
             using var scope = new AssertionScope();
             found.Should().BeTrue();
-            rating.Should().Be(9.5);
+            rating.Should().Be(expectedRating);
             (original == copy).Should().BeTrue();
             (original != copy).Should().BeFalse();
         }
 
+        public static TheoryData<int, string, int, double> ChangedFields => new()
+        {
+            { ItemId + 1, Title, VoteCount, BoundaryBaseline },
+            { ItemId, Title.ToLowerInvariant(), VoteCount, BoundaryBaseline },
+            { ItemId, Title, VoteCount + 1, BoundaryBaseline },
+            { ItemId, Title, VoteCount, 0.000001 },
+        };
+
         [Theory]
-        [InlineData(43, "Arrival", 100, 0.0)]
-        [InlineData(42, "arrival", 100, 0.0)]
-        [InlineData(42, "Arrival", 101, 0.0)]
-        [InlineData(42, "Arrival", 100, 0.000001)]
+        [MemberData(nameof(ChangedFields))]
         public void Equals_ChangedField_DistinguishesBothItems(
             int id,
             string title,
@@ -46,7 +62,7 @@ namespace ProjectV.Models.Tests.Data
         {
             // Arrange.
             // A zero baseline avoids rounding the difference at the exact tolerance.
-            var original = CreateItem(42, "Arrival", 100, 0.0);
+            var original = CreateItem(ItemId, Title, VoteCount, BoundaryBaseline);
             var changed = CreateItem(id, title, votes, average);
 
             // Act.
@@ -64,7 +80,7 @@ namespace ProjectV.Models.Tests.Data
         public void Equals_NullItem_IsDifferent()
         {
             // Arrange.
-            var item = CreateItem(42, "Arrival", 100, 8.0);
+            var item = CreateItem(ItemId, Title, VoteCount, VoteAverage);
 
             // Act.
             bool equal = item.Equals(other: null);

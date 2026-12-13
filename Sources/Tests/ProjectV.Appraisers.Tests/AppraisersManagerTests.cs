@@ -18,6 +18,13 @@ namespace ProjectV.Appraisers.Tests
     [Trait("Category", "Unit")]
     public sealed class AppraisersManagerTests
     {
+        private const int VoteCount = 12;
+        private const double VoteAverage = 8.25;
+
+        public AppraisersManagerTests()
+        {
+        }
+
         #region Add Tests
 
         [Fact]
@@ -43,7 +50,7 @@ namespace ProjectV.Appraisers.Tests
             // Arrange.
             var manager = new AppraisersManager(outputResults: false);
             var appraiser = CreateBasicAppraiser();
-            var first = CreateItem(votes: 12, average: 8.25);
+            var first = CreateItem(VoteCount, VoteAverage);
             var second = CreateItem(votes: 30, average: 6.5);
 
             // Act.
@@ -52,7 +59,8 @@ namespace ProjectV.Appraisers.Tests
             var ratings = await CollectRatingsAsync(manager.CreateFlow(), first, second);
 
             // Assert.
-            ratings.Select(rating => rating.RatingValue).Should().BeEquivalentTo(new[] { 8.25, 6.5 });
+            double[] expected = { first.VoteAverage, second.VoteAverage };
+            ratings.Select(rating => rating.RatingValue).Should().BeEquivalentTo(expected);
         }
 
         [Fact]
@@ -60,7 +68,7 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var manager = new AppraisersManager(outputResults: false);
-            var item = CreateItem(votes: 12, average: 8.25);
+            var item = CreateItem(VoteCount, VoteAverage);
 
             // Act.
             manager.Add(CreateBasicAppraiser());
@@ -69,7 +77,8 @@ namespace ProjectV.Appraisers.Tests
 
             // Assert.
             using var scope = new AssertionScope();
-            ratings.Select(rating => rating.RatingValue).Should().BeEquivalentTo(new[] { 8.25, 12.0 });
+            double[] expected = { item.VoteAverage, item.VoteCount };
+            ratings.Select(rating => rating.RatingValue).Should().BeEquivalentTo(expected);
             ratings.Should().OnlyContain(rating => ReferenceEquals(rating.DataHandler, item));
         }
 
@@ -114,7 +123,7 @@ namespace ProjectV.Appraisers.Tests
             removed.Should().BeTrue();
             removedAgain.Should().BeFalse();
             var rating = ratings.Should().ContainSingle().Which;
-            rating.RatingValue.Should().Be(12.5);
+            rating.RatingValue.Should().Be(movie.Popularity);
             rating.DataHandler.Should().BeSameAs(movie);
         }
 
@@ -146,7 +155,7 @@ namespace ProjectV.Appraisers.Tests
             // Arrange.
             var manager = new AppraisersManager(outputResults: false);
             var basic = CreateBasicAppraiser();
-            var item = CreateItem(votes: 12, average: 8.25);
+            var item = CreateItem(VoteCount, VoteAverage);
             manager.Add(basic);
             var firstFlow = manager.CreateFlow();
 
@@ -159,8 +168,8 @@ namespace ProjectV.Appraisers.Tests
 
             // Assert.
             using var scope = new AssertionScope();
-            first.Should().ContainSingle().Which.RatingValue.Should().Be(8.25);
-            second.Should().ContainSingle().Which.RatingValue.Should().Be(12);
+            first.Should().ContainSingle().Which.RatingValue.Should().Be(item.VoteAverage);
+            second.Should().ContainSingle().Which.RatingValue.Should().Be(item.VoteCount);
         }
 
         #endregion

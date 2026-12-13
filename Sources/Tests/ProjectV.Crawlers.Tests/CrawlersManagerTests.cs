@@ -13,7 +13,13 @@ namespace ProjectV.Crawlers.Tests
     [Trait("Category", "Integration")]
     public sealed class CrawlersManagerTests
     {
+        private const string MovieTitle = "Arrival";
+
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        public CrawlersManagerTests()
+        {
+        }
 
         #region Registration Tests
 
@@ -67,10 +73,12 @@ namespace ProjectV.Crawlers.Tests
         public async Task CreateFlow_ForwardsTheQueryAndOutputFlagToEachRegisteredCrawlerOnce(bool outputResults)
         {
             // Arrange.
+            const int firstId = 1;
+            const int lastId = 3;
             using var manager = new CrawlersManager(outputResults);
-            var first = CreateCrawler(1);
+            var first = CreateCrawler(firstId);
             using var removed = CreateCrawler(2);
-            var last = CreateCrawler(3);
+            var last = CreateCrawler(lastId);
             manager.Add(first);
             manager.Add(first);
             manager.Add(removed);
@@ -82,12 +90,12 @@ namespace ProjectV.Crawlers.Tests
             // Act.
             var flow = manager.CreateFlow();
             using var link = flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
-            await flow.ProcessAsync(new[] { "Arrival" }).WaitAsync(Timeout);
+            await flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
             await sink.Completion.WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
-            received.Should().BeEquivalentTo(new[] { 1, 3 });
+            received.Should().BeEquivalentTo(new[] { firstId, lastId });
             first.OutputResults.Should().Be(outputResults);
             last.OutputResults.Should().Be(outputResults);
             removed.OutputResults.Should().BeNull();
@@ -99,7 +107,7 @@ namespace ProjectV.Crawlers.Tests
 
         private static StubCrawler CreateCrawler(int id)
         {
-            return new StubCrawler($"Crawler {id}", new BasicInfo(id, "Arrival", 50, 8.25));
+            return new StubCrawler($"Crawler {id}", new BasicInfo(id, MovieTitle, 50, 8.25));
         }
 
         #endregion

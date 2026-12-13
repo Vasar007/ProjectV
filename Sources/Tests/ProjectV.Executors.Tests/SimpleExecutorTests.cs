@@ -10,22 +10,27 @@ namespace ProjectV.Executors.Tests
     [Trait("Category", "Unit")]
     public sealed class SimpleExecutorTests
     {
+        public SimpleExecutorTests()
+        {
+        }
+
         #region Constructor Tests
 
         [Fact]
         public void Constructor_PreservesTheJobIdAndExecutionSchedule()
         {
             // Arrange.
+            const int executionsNumber = 3;
             var job = CreateJob();
             var delay = TimeSpan.FromSeconds(5);
 
             // Act.
-            var executor = CreateExecutorWithAllArguments(job, executionsNumber: 3, delay);
+            var executor = CreateExecutorWithAllArguments(job, executionsNumber, delay);
 
             // Assert.
             using var scope = new AssertionScope();
             executor.Id.Should().Be(job.Id);
-            executor.ExecutionsNumber.Should().Be(3);
+            executor.ExecutionsNumber.Should().Be(executionsNumber);
             executor.DelayTime.Should().Be(delay);
         }
 

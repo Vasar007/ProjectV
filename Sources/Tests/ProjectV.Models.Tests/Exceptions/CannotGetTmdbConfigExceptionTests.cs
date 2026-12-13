@@ -9,6 +9,10 @@ namespace ProjectV.Models.Tests.Exceptions
     [Trait("Category", "Unit")]
     public sealed class CannotGetTmdbConfigExceptionTests
     {
+        public CannotGetTmdbConfigExceptionTests()
+        {
+        }
+
         #region Constructor Tests
 
         [Fact]
