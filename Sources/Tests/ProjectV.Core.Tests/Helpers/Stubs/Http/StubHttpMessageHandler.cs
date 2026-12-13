@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ProjectV.Core.Tests.Helpers.Stubs
+namespace ProjectV.Core.Tests.Helpers.Stubs.Http
 {
     internal sealed class StubHttpMessageHandler : HttpMessageHandler
     {

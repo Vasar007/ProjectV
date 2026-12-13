@@ -3,7 +3,7 @@ using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
 
-namespace ProjectV.Core.Tests.Helpers.Generators
+namespace ProjectV.Core.Tests.Helpers.Generators.Shells
 {
     internal sealed class ShellDataGenerator
     {

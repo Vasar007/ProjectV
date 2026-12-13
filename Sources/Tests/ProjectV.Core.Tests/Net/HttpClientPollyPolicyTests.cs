@@ -8,7 +8,7 @@ using AwesomeAssertions.Execution;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.DependencyInjection;
-using ProjectV.Core.Tests.Helpers.Stubs;
+using ProjectV.Core.Tests.Helpers.Stubs.Http;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Net

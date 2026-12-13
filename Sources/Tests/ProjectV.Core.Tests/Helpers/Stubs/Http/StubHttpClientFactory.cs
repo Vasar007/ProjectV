@@ -1,6 +1,6 @@
 ﻿using System.Net.Http;
 
-namespace ProjectV.Core.Tests.Helpers.Stubs
+namespace ProjectV.Core.Tests.Helpers.Stubs.Http
 {
     internal sealed class StubHttpClientFactory : IHttpClientFactory
     {

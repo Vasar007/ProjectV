@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using ProjectV.Core.ShellBuilders;
 
-namespace ProjectV.Core.Tests.Helpers.Stubs
+namespace ProjectV.Core.Tests.Helpers.Stubs.ShellBuilders
 {
     internal sealed class StubShellBuilder : IShellBuilder
     {

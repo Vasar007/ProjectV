@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.Core.ShellBuilders;
-using ProjectV.Core.Tests.Helpers.Generators;
-using ProjectV.Core.Tests.Helpers.Stubs;
+using ProjectV.Core.Tests.Helpers.Generators.Shells;
+using ProjectV.Core.Tests.Helpers.Stubs.ShellBuilders;
 using Xunit;
 
 namespace ProjectV.Core.Tests.ShellBuilders

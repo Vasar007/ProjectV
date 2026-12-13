@@ -9,7 +9,7 @@ using AwesomeAssertions.Execution;
 using Newtonsoft.Json.Linq;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.Services.Clients;
-using ProjectV.Core.Tests.Helpers.Stubs;
+using ProjectV.Core.Tests.Helpers.Stubs.Http;
 using ProjectV.Models.WebServices.Requests;
 using Xunit;
 
