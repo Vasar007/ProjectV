@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 
-namespace ProjectV.Appraisers.Tests.Helpers.Generators
+namespace ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals
 {
     internal sealed class AppraisalDataGenerator
     {

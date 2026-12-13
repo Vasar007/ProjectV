@@ -1,7 +1,7 @@
 ﻿using ProjectV.Appraisers.Appraisals;
 using ProjectV.Models.Data;
 
-namespace ProjectV.Appraisers.Tests
+namespace ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals
 {
     internal static class TestAppraisersCreator
     {

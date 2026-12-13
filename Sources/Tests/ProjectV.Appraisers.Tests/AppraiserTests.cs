@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using ProjectV.Appraisers.Tests.Helpers.Generators;
+using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 using Xunit;

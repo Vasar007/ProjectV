@@ -6,7 +6,7 @@ using ProjectV.Appraisers.Appraisals;
 using ProjectV.Appraisers.Appraisals.Game.Steam;
 using ProjectV.Appraisers.Appraisals.Movie.Omdb;
 using ProjectV.Appraisers.Appraisals.Movie.Tmdb;
-using ProjectV.Appraisers.Tests.Helpers.Generators;
+using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 using Xunit;

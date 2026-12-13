@@ -4,7 +4,7 @@ using AwesomeAssertions.Execution;
 using Microsoft.EntityFrameworkCore;
 using ProjectV.DataAccessLayer.Services.Tokens.Models;
 using ProjectV.DataAccessLayer.Services.Users.Models;
-using ProjectV.DataAccessLayer.Tests.Helpers.Generators;
+using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Users;
 using Xunit;
 
 namespace ProjectV.DataAccessLayer.Tests

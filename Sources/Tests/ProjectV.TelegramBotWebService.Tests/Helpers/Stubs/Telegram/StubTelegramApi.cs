@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs
+namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
 {
     internal sealed class StubTelegramApi : HttpMessageHandler, IHttpClientFactory
     {

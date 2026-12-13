@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Threading.Tasks.Dataflow;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.Crawlers.Tests.Helpers.Stubs.Crawlers;
 using ProjectV.Models.Data;
 using Xunit;
 

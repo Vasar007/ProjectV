@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using ProjectV.IO.Output;
 using ProjectV.Models.Internal;
 
-namespace ProjectV.OutputProcessing.Tests
+namespace ProjectV.OutputProcessing.Tests.Helpers.Stubs.Outputters
 {
     internal sealed class StubOutputter : IOutputter
     {
