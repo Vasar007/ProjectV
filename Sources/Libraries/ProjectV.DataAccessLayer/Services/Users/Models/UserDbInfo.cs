@@ -38,6 +38,8 @@ namespace ProjectV.DataAccessLayer.Services.Users.Models
         [Column("active")]
         public bool Active { get; }
 
+        // The mapper can carry a token in memory. The token service stores it separately.
+        [NotMapped]
         public RefreshTokenDbInfo? RefreshToken { get; }
 
         //public ICollection<Task>? Tasks { get; }
@@ -51,14 +53,26 @@ namespace ProjectV.DataAccessLayer.Services.Users.Models
             DateTime ts,
             bool active,
             RefreshTokenDbInfo? refreshToken)
+            : this(id, userName, password, passwordSalt, ts, active)
+        {
+            RefreshToken = refreshToken;
+        }
+
+        // EF can bind only the mapped columns when it reads a user.
+        private UserDbInfo(
+            Guid id,
+            string userName,
+            string password,
+            string passwordSalt,
+            DateTime ts,
+            bool active)
         {
             Id = id.ThrowIfEmpty(nameof(id));
             UserName = userName.ThrowIfNullOrWhiteSpace(nameof(userName));
-            Password = password.ThrowIfNullOrWhiteSpace(nameof(userName));
-            PasswordSalt = passwordSalt.ThrowIfNullOrWhiteSpace(nameof(userName));
+            Password = password.ThrowIfNullOrWhiteSpace(nameof(password));
+            PasswordSalt = passwordSalt.ThrowIfNullOrWhiteSpace(nameof(passwordSalt));
             Ts = ts;
             Active = active;
-            RefreshToken = refreshToken;
         }
     }
 
@@ -79,7 +93,6 @@ namespace ProjectV.DataAccessLayer.Services.Users.Models
             builder.Property(e => e.PasswordSalt);
             builder.Property(e => e.Ts);
             builder.Property(e => e.Active);
-            builder.Property(e => e.RefreshToken);
         }
 
         #endregion
