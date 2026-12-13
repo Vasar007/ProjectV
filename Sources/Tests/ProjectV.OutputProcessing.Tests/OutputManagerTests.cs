@@ -1,0 +1,175 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using AwesomeAssertions;
+using AwesomeAssertions.Execution;
+using ProjectV.IO.Output;
+using ProjectV.IO.Output.WebService;
+using ProjectV.Models.Data;
+using ProjectV.Models.Internal;
+using Xunit;
+
+namespace ProjectV.OutputProcessing.Tests
+{
+    [Trait("Category", "Integration")]
+    public sealed class OutputManagerTests
+    {
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        #region Constructor Tests
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("  ")]
+        public void Constructor_RejectsBlankDefaultStorage(string name)
+        {
+            // Arrange.
+            Action create = () => CreateManagerWithAllArguments(name);
+
+            // Act. / Assert.
+            create.Should().ThrowExactly<ArgumentException>().WithParameterName("defaultStorageName");
+        }
+
+        [Fact]
+        public void Constructor_RejectsNullDefaultStorage()
+        {
+            // Arrange.
+            var actions = new List<Action>
+            {
+                () => CreateManagerWithAllArguments(defaultStorageName: null!),
+            };
+
+            // Act. / Assert.
+            foreach (Action act in actions)
+            {
+                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("defaultStorageName");
+            }
+        }
+
+        #endregion
+
+        #region Registration Tests
+
+        [Fact]
+        public void Registration_RejectsNullOutputs()
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments("default");
+            var actions = new List<Action>
+            {
+                () => manager.Add(item: null!),
+                () => manager.Remove(item: null!),
+            };
+
+            // Act. / Assert.
+            foreach (Action act in actions)
+            {
+                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("item");
+            }
+        }
+
+        #endregion
+
+        #region SaveResults Tests
+
+        [Fact]
+        public async Task SaveResults_GroupsByRatingIdAndSortsEachGroupByDescendingScore()
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments("default");
+            var destination = new OutputTransmitter();
+            manager.Add(destination);
+            var flow = manager.CreateFlow("films");
+            var otherId = Guid.Parse("115eb5d4-c041-47d8-a583-9aeb1b820c61");
+            var ratings = new[]
+            {
+                CreateRating(1, 4.5, Guid.Empty),
+                CreateRating(2, 8.5, otherId),
+                CreateRating(3, 7.5, Guid.Empty),
+                CreateRating(4, 3.5, otherId),
+            };
+
+            // Act.
+            await flow.ProcessAsync(ratings).WaitAsync(Timeout);
+            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+
+            // Assert.
+            var groups = destination.GetResults();
+            using var scope = new AssertionScope();
+            saved.Should().BeTrue();
+            destination.StorageName.Should().Be("films");
+            groups.Should().HaveCount(2);
+            groups.Single(group => group[0].RatingId == Guid.Empty).Should().Equal(ratings[2], ratings[0]);
+            groups.Single(group => group[0].RatingId == otherId).Should().Equal(ratings[1], ratings[3]);
+        }
+
+        [Theory]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, false)]
+        public async Task SaveResults_SucceedsOnlyIfEveryRegisteredDestinationAcceptsTheBatch(
+            bool firstStatus,
+            bool lastStatus,
+            bool expected
+        )
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments("default");
+            var first = new StubOutputter(firstStatus);
+            var last = new StubOutputter(lastStatus);
+            var removed = new StubOutputter(success: false);
+            manager.Add(first);
+            manager.Add(first);
+            manager.Add(last);
+            manager.Add(removed);
+            manager.Remove(removed);
+            var flow = manager.CreateFlow("films");
+            await flow.ProcessAsync(new[] { CreateRating(1, 4.5, Guid.Empty) }).WaitAsync(Timeout);
+
+            // Act.
+            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            saved.Should().Be(expected);
+            first.SaveCount.Should().Be(1);
+            last.SaveCount.Should().Be(1);
+            removed.SaveCount.Should().Be(0);
+        }
+
+        [Fact]
+        public async Task SaveResults_FailsWhenThereAreNoDestinations()
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments("default");
+            var flow = manager.CreateFlow("films");
+            await flow.ProcessAsync(new[] { CreateRating(1, 4.5, Guid.Empty) }).WaitAsync(Timeout);
+
+            // Act.
+            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+
+            // Assert.
+            saved.Should().BeFalse();
+        }
+
+        #endregion
+
+        #region Helper Methods
+
+        private static OutputManager CreateManagerWithAllArguments(string defaultStorageName)
+        {
+            return new OutputManager(defaultStorageName);
+        }
+
+        private static RatingDataContainer CreateRating(int id, double score, Guid ratingId)
+        {
+            // Reverse the vote order so that sorting by the wrong field changes the result.
+            var item = new BasicInfo(id, $"Film {id}", 20, voteAverage: 10 - score);
+            return new RatingDataContainer(item, score, ratingId);
+        }
+
+        #endregion
+    }
+}
