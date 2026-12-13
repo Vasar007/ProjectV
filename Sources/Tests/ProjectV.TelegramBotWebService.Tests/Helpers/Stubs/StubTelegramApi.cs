@@ -1,0 +1,87 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs
+{
+    internal sealed class StubTelegramApi : HttpMessageHandler, IHttpClientFactory
+    {
+        public const int MessageDate = 1700000000;
+
+        private readonly object[] _updates;
+        private readonly TaskCompletionSource<CancellationToken> _nextPoll =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public List<string> Calls { get; } = new();
+        public List<JsonElement> Polls { get; } = new();
+        public List<JsonElement> Replies { get; } = new();
+        public JsonElement WebhookDeletion { get; private set; }
+
+        public Task<CancellationToken> NextPoll => _nextPoll.Task;
+
+        public StubTelegramApi(params object[] updates)
+        {
+            _updates = updates;
+        }
+
+        public HttpClient CreateClient(string name)
+        {
+            return new HttpClient(this, disposeHandler: false);
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            string method = request.RequestUri!.Segments[^1];
+            Calls.Add(method);
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+            switch (method)
+            {
+                case "deleteWebhook":
+                    WebhookDeletion = body;
+                    return Respond(true);
+
+                case "getUpdates":
+                    Polls.Add(body);
+                    if (Polls.Count == 1)
+                    {
+                        return Respond(_updates);
+                    }
+
+                    // Leave the next poll open until the hosted service stops.
+                    _nextPoll.TrySetResult(cancellationToken);
+                    var pending = new TaskCompletionSource<HttpResponseMessage>(
+                        TaskCreationOptions.RunContinuationsAsynchronously);
+                    return await pending.Task.WaitAsync(cancellationToken);
+
+                case "sendMessage":
+                    Replies.Add(body);
+                    return Respond(new
+                    {
+                        message_id = Replies.Count,
+                        date = MessageDate,
+                        chat = new { id = body.GetProperty("chat_id"), type = "private" }
+                    });
+
+                default:
+                    var error = new InvalidOperationException($"Unexpected Telegram request: {method}");
+                    _nextPoll.TrySetException(error);
+                    throw error;
+            }
+        }
+
+        private static HttpResponseMessage Respond(object result)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { ok = true, result })
+            };
+        }
+    }
+}
