@@ -12,6 +12,17 @@ namespace ProjectV.Appraisers.Tests
     [Trait("Category", "Unit")]
     public sealed class BasicAppraisalNormalizedTests
     {
+        private const int MinVotes = 10;
+        private const int MaxVotes = 90;
+        private const double MinAverage = 4;
+        private const double MaxAverage = 8;
+        private const int SampleVotes = 30;
+        private const double SampleAverage = 6;
+
+        public BasicAppraisalNormalizedTests()
+        {
+        }
+
         #region PrepareCalculation Tests
 
         [Fact]
@@ -37,9 +48,9 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var appraisal = new BasicAppraisalNormalized();
-            var item = CreateItem(votes: 30, average: 6);
-            var first = CreateVoteData(CreateItem(10, 4), item, CreateItem(90, 8));
-            var second = CreateVoteData(item, CreateItem(50, 8));
+            var item = CreateItem(SampleVotes, SampleAverage);
+            var first = CreateVoteData(CreateItem(MinVotes, MinAverage), item, CreateItem(MaxVotes, MaxAverage));
+            var second = CreateVoteData(item, CreateItem(votes: 50, average: MaxAverage));
             appraisal.PrepareCalculation(first);
 
             // Act.
@@ -55,14 +66,14 @@ namespace ProjectV.Appraisers.Tests
         #region CalculateRating Tests
 
         [Theory]
-        [InlineData(10, 4.0, 0.0)]
-        [InlineData(90, 8.0, 2.0)]
-        [InlineData(30, 6.5, 0.875)]
+        [InlineData(MinVotes, MinAverage, 0.0)]
+        [InlineData(MaxVotes, MaxAverage, 2.0)]
+        [InlineData(SampleVotes, 6.5, 0.875)]
         public void CalculateRating_AddsTheTwoNormalizedValues(int votes, double average, double expected)
         {
             // Arrange.
             var item = CreateItem(votes, average);
-            var data = CreateVoteData(CreateItem(10, 4), item, CreateItem(90, 8));
+            var data = CreateVoteData(CreateItem(MinVotes, MinAverage), item, CreateItem(MaxVotes, MaxAverage));
             var appraisal = new BasicAppraisalNormalized();
             appraisal.PrepareCalculation(data);
 
@@ -74,8 +85,8 @@ namespace ProjectV.Appraisers.Tests
         }
 
         [Theory]
-        [InlineData(30, 4.0, 30, 8.0)]
-        [InlineData(10, 6.0, 90, 6.0)]
+        [InlineData(SampleVotes, MinAverage, SampleVotes, MaxAverage)]
+        [InlineData(MinVotes, SampleAverage, MaxVotes, SampleAverage)]
         public void CalculateRating_ConstantFieldContributesZero(
             int lowVotes,
             double lowAverage,
@@ -101,7 +112,7 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var appraisal = new BasicAppraisalNormalized();
-            var item = CreateItem(votes: 30, average: 6);
+            var item = CreateItem(SampleVotes, SampleAverage);
 
             // Act.
             Action calculate = () => appraisal.CalculateRating(item);
@@ -115,7 +126,7 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var appraisal = new BasicAppraisalNormalized();
-            var item = CreateItem(votes: 30, average: 6);
+            var item = CreateItem(SampleVotes, SampleAverage);
             var data = CreateVoteCountData(item);
 
             // Act.
@@ -132,7 +143,8 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var appraisal = new BasicAppraisalNormalized();
-            appraisal.PrepareCalculation(CreateVoteData(CreateItem(10, 4), CreateItem(90, 8)));
+            var data = CreateVoteData(CreateItem(MinVotes, MinAverage), CreateItem(MaxVotes, MaxAverage));
+            appraisal.PrepareCalculation(data);
 
             var actions = new List<(Action act, string paramName)>
             {

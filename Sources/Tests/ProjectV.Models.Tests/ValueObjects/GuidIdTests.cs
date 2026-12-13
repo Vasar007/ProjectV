@@ -8,6 +8,11 @@ namespace ProjectV.Models.Tests.ValueObjects
     public abstract class GuidIdTests<TId> where TId : struct
     {
         private const string KnownId = "89d851e2-d515-4498-92e9-86e33a750aef";
+        private const string InvalidId = "not-an-id";
+
+        protected GuidIdTests()
+        {
+        }
 
         #region Create Tests
 
@@ -87,7 +92,7 @@ namespace ProjectV.Models.Tests.ValueObjects
 
         [Theory]
         [InlineData("  ")]
-        [InlineData("not-an-id")]
+        [InlineData(InvalidId)]
         public void Parse_InvalidText_RejectsTheFormat(string text)
         {
             // Arrange & Act.
@@ -133,7 +138,7 @@ namespace ProjectV.Models.Tests.ValueObjects
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        [InlineData("not-an-id")]
+        [InlineData(InvalidId)]
         public void TryParse_MissingOrInvalidText_ReturnsFalseAndNoId(string? text)
         {
             // Arrange & Act.

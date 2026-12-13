@@ -11,6 +11,10 @@ namespace ProjectV.Common.Tests
     [Trait("Category", "Unit")]
     public sealed class ModelSerializationTests
     {
+        public ModelSerializationTests()
+        {
+        }
+
         #region BasicInfo Tests
 
         [Theory]
@@ -19,7 +23,11 @@ namespace ProjectV.Common.Tests
         public void BasicInfo_RoundTrip_PreservesTheFieldsAndJsonNames(Formatting formatting)
         {
             // Arrange.
-            var item = CreateItem();
+            const int thingId = 42;
+            const string title = "Arrival \"Ω\"";
+            const int voteCount = 100;
+            const double voteAverage = 8.125;
+            var item = CreateItem(thingId, title, voteCount, voteAverage);
             var settings = formatting == Formatting.Indented
                 ? JsonHelper.DefaultSerializerSettings
                 : new JsonSerializerSettings { Formatting = Formatting.None };
@@ -34,14 +42,14 @@ namespace ProjectV.Common.Tests
             using var scope = new AssertionScope();
             json.Contains('\n').Should().Be(formatting == Formatting.Indented);
             fields.Value<string>("Kind").Should().Be("BasicInfo");
-            fields.Value<int>("ThingId").Should().Be(42);
-            fields.Value<string>("Title").Should().Be("Arrival \"Ω\"");
-            fields.Value<int>("VoteCount").Should().Be(100);
-            fields.Value<double>("VoteAverage").Should().Be(8.125);
-            restored!.ThingId.Should().Be(item.ThingId);
-            restored.Title.Should().Be(item.Title);
-            restored.VoteCount.Should().Be(item.VoteCount);
-            restored.VoteAverage.Should().Be(item.VoteAverage);
+            fields.Value<int>("ThingId").Should().Be(thingId);
+            fields.Value<string>("Title").Should().Be(title);
+            fields.Value<int>("VoteCount").Should().Be(voteCount);
+            fields.Value<double>("VoteAverage").Should().Be(voteAverage);
+            restored!.ThingId.Should().Be(thingId);
+            restored.Title.Should().Be(title);
+            restored.VoteCount.Should().Be(voteCount);
+            restored.VoteAverage.Should().Be(voteAverage);
         }
 
         #endregion
@@ -60,34 +68,39 @@ namespace ProjectV.Common.Tests
                 ]
                 """;
 
+            var expected = JArray.Parse(json);
+
             // Act.
             var records = JsonConvert.DeserializeObject<IDataType[]>(json, JsonHelper.DefaultSerializerSettings);
             string serialized = JsonConvert.SerializeObject(records, JsonHelper.DefaultSerializerSettings);
 
             // Assert.
-            records.Should().NotBeNull().And.HaveCount(3);
+            records.Should().NotBeNull().And.HaveCount(expected.Count);
             var tmdb = records![0].Should().BeOfType<TmdbMovieInfo>().Which;
             var omdb = records[1].Should().BeOfType<OmdbMovieInfo>().Which;
             var steam = records[2].Should().BeOfType<SteamGameInfo>().Which;
             var written = JArray.Parse(serialized);
+            written.Count.Should().Be(expected.Count);
             using var scope = new AssertionScope();
-            written[0].Value<string>("Kind").Should().Be("TmdbMovieInfo");
-            written[1].Value<string>("Kind").Should().Be("OmdbMovieInfo");
-            written[2].Value<string>("Kind").Should().Be("SteamGameInfo");
-            tmdb.Popularity.Should().Be(13.75);
-            tmdb.GenreIds.Should().Equal(18, 878);
-            omdb.Metascore.Should().Be(81);
-            omdb.GenreIds.Should().Equal("Drama");
-            steam.Price.Should().Be(9.75m);
+            for (int i = 0; i < expected.Count; i++)
+            {
+                written[i].Value<string>("Kind").Should().Be(expected[i].Value<string>("Kind"));
+            }
+
+            tmdb.Popularity.Should().Be(expected[0].Value<double>("Popularity"));
+            tmdb.GenreIds.Should().Equal(expected[0]["GenreIds"]!.Values<int>());
+            omdb.Metascore.Should().Be(expected[1].Value<int>("Metascore"));
+            omdb.GenreIds.Should().Equal(expected[1]["GenreIds"]!.Values<string>());
+            steam.Price.Should().Be(expected[2].Value<decimal>("Price"));
         }
 
         #endregion
 
         #region Helper Methods
 
-        private static BasicInfo CreateItem()
+        private static BasicInfo CreateItem(int thingId, string title, int voteCount, double voteAverage)
         {
-            return new BasicInfo(thingId: 42, title: "Arrival \"Ω\"", voteCount: 100, voteAverage: 8.125);
+            return new BasicInfo(thingId, title, voteCount, voteAverage);
         }
 
         #endregion

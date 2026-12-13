@@ -11,14 +11,22 @@ namespace ProjectV.InputProcessing.Tests
     [Trait("Category", "Integration")]
     public sealed class CsvFileReaderTests
     {
+        private const string RepeatedTitle = "Dune";
+        private const string QuotedTitle = "Arrival, Part 1";
+        private const string WatchedTitle = "Moon";
+
+        public CsvFileReaderTests()
+        {
+        }
+
         #region ReadThingNames Tests
 
         [Theory]
-        [InlineData(false, "Dune|Arrival, Part 1|Moon")]
-        [InlineData(true, "Dune|Arrival, Part 1")]
+        [InlineData(false, new[] { RepeatedTitle, QuotedTitle, WatchedTitle })]
+        [InlineData(true, new[] { RepeatedTitle, QuotedTitle })]
         public void ReadThingNames_UsesNamedColumnsAndSkipsEmptyOrRepeatedTitles(
             bool filterByStatus,
-            string expectedTitles
+            string[] expectedTitles
         )
         {
             // Arrange.
@@ -34,7 +42,7 @@ namespace ProjectV.InputProcessing.Tests
                 string[] titles = reader.ReadThingNames(path).ToArray();
 
                 // Assert.
-                titles.Should().Equal(expectedTitles.Split('|'));
+                titles.Should().Equal(expectedTitles);
             }
             finally
             {
@@ -61,11 +69,11 @@ namespace ProjectV.InputProcessing.Tests
                 new[]
                 {
                     "Status,Thing Name",
-                    ",Dune",
+                    $",{RepeatedTitle}",
                     ",",
-                    ",\"Arrival, Part 1\"",
-                    "Watched,Moon",
-                    ",Dune",
+                    $",\"{QuotedTitle}\"",
+                    $"Watched,{WatchedTitle}",
+                    $",{RepeatedTitle}",
                 }
             );
             return path;

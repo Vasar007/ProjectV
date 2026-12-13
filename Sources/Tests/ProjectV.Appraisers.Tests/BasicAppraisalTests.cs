@@ -7,6 +7,10 @@ namespace ProjectV.Appraisers.Tests
     [Trait("Category", "Unit")]
     public sealed class BasicAppraisalTests
     {
+        public BasicAppraisalTests()
+        {
+        }
+
         [Fact]
         public void GetRatings_PreservesVoteAverageAndOriginalItem()
         {

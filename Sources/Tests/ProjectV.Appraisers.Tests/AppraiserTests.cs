@@ -13,6 +13,10 @@ namespace ProjectV.Appraisers.Tests
     [Trait("Category", "Unit")]
     public sealed class AppraiserTests
     {
+        public AppraiserTests()
+        {
+        }
+
         #region Appraiser metadata
 
         [Fact]
@@ -62,11 +66,12 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
+            const string parameterName = "entityInfo";
             var appraiser = CreateAppraiser();
             var actions = new List<(Action act, string paramName)>
             {
-                (() => appraiser.GetRatings(entityInfo: null!, outputResults: false), "entityInfo"),
-                (() => appraiser.GetRatings(entityInfo: null!, outputResults: true), "entityInfo"),
+                (() => appraiser.GetRatings(entityInfo: null!, outputResults: false), parameterName),
+                (() => appraiser.GetRatings(entityInfo: null!, outputResults: true), parameterName),
             };
 
             // Act. / Assert.

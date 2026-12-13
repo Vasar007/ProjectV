@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,12 @@ namespace ProjectV.SteamService.Tests
     [Trait("Category", "Contract")]
     public sealed class SteamContractTests
     {
+        private const string DetailsPath = "/api/appdetails";
+
+        public SteamContractTests()
+        {
+        }
+
         [Fact]
         public async Task GetAppListAsync_MapsEachAppIdToItsName()
         {
@@ -43,9 +50,10 @@ namespace ProjectV.SteamService.Tests
         public async Task TryGetSteamAppAsync_MapsTheRequestedGameAndDiscount()
         {
             // Arrange.
+            const int gameId = 730;
             using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/api/appdetails")
-                    .WithParam("appids", "730")
+                Request.Create().UsingGet().WithPath(DetailsPath)
+                    .WithParam("appids", gameId.ToString(CultureInfo.InvariantCulture))
                     .WithParam("cc", "US")
                     .WithParam("l", "english"),
                 "app-detail-success.json"
@@ -55,7 +63,7 @@ namespace ProjectV.SteamService.Tests
 
             // Act.
             var game = await client.TryGetSteamAppAsync(
-                730,
+                gameId,
                 SteamCountryCode.USA,
                 SteamResponseLanguage.English,
                 timeout.Token
@@ -65,7 +73,7 @@ namespace ProjectV.SteamService.Tests
             server.AssertSingleMatch();
             game.Should().NotBeNull();
             using var scope = new AssertionScope();
-            game!.ThingId.Should().Be(730);
+            game!.ThingId.Should().Be(gameId);
             game.Title.Should().Be("Synthetic Game Alpha");
             game.RequiredAge.Should().Be(16);
             game.PosterPath.Should().Be("https://example.test/header.jpg");
@@ -80,8 +88,10 @@ namespace ProjectV.SteamService.Tests
         public async Task TryGetSteamAppAsync_UnsuccessfulResponseReturnsNull()
         {
             // Arrange.
+            const int missingId = 999;
             using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/api/appdetails").WithParam("appids", "999"),
+                Request.Create().UsingGet().WithPath(DetailsPath)
+                    .WithParam("appids", missingId.ToString(CultureInfo.InvariantCulture)),
                 "app-detail-not-found.json"
             );
             using var client = CreateClient(server);
@@ -89,7 +99,7 @@ namespace ProjectV.SteamService.Tests
 
             // Act.
             var game = await client.TryGetSteamAppAsync(
-                999,
+                missingId,
                 SteamCountryCode.USA,
                 SteamResponseLanguage.English,
                 timeout.Token
@@ -111,18 +121,21 @@ namespace ProjectV.SteamService.Tests
         private static SteamApiClient CreateClient(ContractServer server)
         {
             // The wrapper creates its own SDK client and exposes no endpoint settings.
+            const string clientField = "_steamApiClient";
+            const string apiKey = "test-key";
             var field = typeof(SteamApiClient).GetField(
-                "_steamApiClient",
+                clientField,
                 BindingFlags.NonPublic | BindingFlags.Instance
-            ) ?? throw new MissingFieldException(nameof(SteamApiClient), "_steamApiClient");
+            ) ?? throw new MissingFieldException(nameof(SteamApiClient), clientField);
 
-            var client = new SteamApiClient("test-key");
+            var client = new SteamApiClient(apiKey);
             using var original = (SteamSdk) field.GetValue(client)!;
+            string authority = server.Address.GetLeftPart(UriPartial.Authority);
             var local = new SteamSdk(new SteamWebApiLib.SteamApiConfig
             {
-                ApiKey = "test-key",
-                SteamPoweredBaseUrl = server.Address.GetLeftPart(UriPartial.Authority),
-                SteamStoreBaseUrl = server.Address.GetLeftPart(UriPartial.Authority),
+                ApiKey = apiKey,
+                SteamPoweredBaseUrl = authority,
+                SteamStoreBaseUrl = authority,
                 RetryAttempts = 0,
             });
             field.SetValue(client, local);

@@ -14,6 +14,10 @@ namespace ProjectV.Appraisers.Tests.Helpers.Stubs
 
         public bool? OutputResults { get; private set; }
 
+        public RecordingAppraiser()
+        {
+        }
+
         public RatingDataContainer GetRatings(BasicInfo entityInfo, bool outputResults)
         {
             OutputResults = outputResults;

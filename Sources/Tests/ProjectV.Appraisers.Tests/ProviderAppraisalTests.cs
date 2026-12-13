@@ -16,18 +16,28 @@ namespace ProjectV.Appraisers.Tests
     [Trait("Category", "Unit")]
     public sealed class ProviderAppraisalTests
     {
+        private const int MinVotes = 10;
+        private const int MaxVotes = 90;
+        private const double MinAverage = 4;
+        private const double MaxAverage = 8;
+
+        public ProviderAppraisalTests()
+        {
+        }
+
         #region Constructor Tests
 
         [Fact]
         public void Constructor_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
+            const string basicParameter = "basicAppraisal";
             var actions = new List<(Action act, string paramName)>
             {
                 (() => CreateAppraiserWithAllArguments<TmdbMovieInfo>(appraisal: null!), "appraisal"),
-                (() => new TmdbNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
-                (() => new OmdbNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
-                (() => new SteamNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
+                (() => new TmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
+                (() => new OmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
+                (() => new SteamNormalizedAppraisal(basicAppraisal: null!), basicParameter),
             };
 
             // Act. / Assert.
@@ -45,15 +55,16 @@ namespace ProjectV.Appraisers.Tests
         public void PrepareCalculation_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
+            const string parameterName = "rawDataContainer";
             var basic = new BasicAppraisalCommon();
             var tmdb = new TmdbNormalizedAppraisal(basic);
             var omdb = new OmdbNormalizedAppraisal(basic);
             var steam = new SteamNormalizedAppraisal(basic);
             var actions = new List<(Action act, string paramName)>
             {
-                (() => tmdb.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
-                (() => omdb.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
-                (() => steam.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
+                (() => tmdb.PrepareCalculation(rawDataContainer: null!), parameterName),
+                (() => omdb.PrepareCalculation(rawDataContainer: null!), parameterName),
+                (() => steam.PrepareCalculation(rawDataContainer: null!), parameterName),
             };
 
             // Act. / Assert.
@@ -79,7 +90,7 @@ namespace ProjectV.Appraisers.Tests
 
             // Assert.
             using var scope = new AssertionScope();
-            rating.RatingValue.Should().Be(12.5);
+            rating.RatingValue.Should().Be(movie.Popularity);
             rating.DataHandler.Should().BeSameAs(movie);
             rating.RatingId.Should().Be(Guid.Empty);
         }
@@ -95,7 +106,7 @@ namespace ProjectV.Appraisers.Tests
             var rating = appraiser.GetRatings(movie, outputResults: false);
 
             // Assert.
-            rating.RatingValue.Should().Be(7.75);
+            rating.RatingValue.Should().Be(movie.VoteAverage);
         }
 
         [Fact]
@@ -117,7 +128,7 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var appraiser = CreateAppraiserWithAllArguments(new TmdbCommonAppraisal());
-            var movie = CreateOmdbMovie(votes: 240, average: 7.75, metascore: 84);
+            var movie = CreateOmdbSample();
 
             // Act.
             Action rate = () => appraiser.GetRatings(movie, outputResults: false);
@@ -135,9 +146,9 @@ namespace ProjectV.Appraisers.Tests
             var tmdb = CreateAppraiserWithAllArguments(new TmdbNormalizedAppraisal(basic));
             var omdb = CreateAppraiserWithAllArguments(new OmdbNormalizedAppraisal(basic));
             var steam = CreateAppraiserWithAllArguments(new SteamNormalizedAppraisal(basic));
-            var tmdbMovie = CreateTmdbMovie(votes: 30, average: 6, popularity: 13);
-            var omdbMovie = CreateOmdbMovie(votes: 50, average: 5, metascore: 70);
-            var game = CreateSteamGame(discountPercent: 25, initialPrice: 13.00, finalPrice: 9.75m);
+            var tmdbMovie = CreateTmdbSample();
+            var omdbMovie = CreateOmdbSample();
+            var game = CreateSteamSample();
 
             // Act.
             Action rateTmdb = () => tmdb.GetRatings(tmdbMovie, outputResults: false);
@@ -155,12 +166,12 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_TmdbAddsNormalizedPopularityToTheVoteScore()
         {
             // Arrange.
-            var movie = CreateTmdbMovie(votes: 30, average: 6, popularity: 13);
+            var movie = CreateTmdbSample();
             var batch = new[]
             {
-                CreateTmdbMovie(votes: 10, average: 4, popularity: 10),
+                CreateTmdbMovie(MinVotes, MinAverage, popularity: 10),
                 movie,
-                CreateTmdbMovie(votes: 90, average: 8, popularity: 18),
+                CreateTmdbMovie(MaxVotes, MaxAverage, popularity: 18),
             };
             var appraiser = CreatePreparedAppraiser(
                 new TmdbNormalizedAppraisal(new BasicAppraisalNormalized()),
@@ -181,12 +192,12 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_OmdbAddsNormalizedMetascoreToTheVoteScore()
         {
             // Arrange.
-            var movie = CreateOmdbMovie(votes: 50, average: 5, metascore: 70);
+            var movie = CreateOmdbSample();
             var batch = new[]
             {
-                CreateOmdbMovie(votes: 10, average: 4, metascore: 20),
+                CreateOmdbMovie(MinVotes, MinAverage, metascore: 20),
                 movie,
-                CreateOmdbMovie(votes: 90, average: 8, metascore: 100),
+                CreateOmdbMovie(MaxVotes, MaxAverage, metascore: 100),
             };
             var appraiser = CreatePreparedAppraiser(
                 new OmdbNormalizedAppraisal(new BasicAppraisalNormalized()),
@@ -207,7 +218,7 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_SteamIncludesTheNormalizedFinalPrice()
         {
             // Arrange.
-            var game = CreateSteamGame(discountPercent: 25, initialPrice: 13.00, finalPrice: 9.75m);
+            var game = CreateSteamSample();
             var batch = new[]
             {
                 CreateSteamGame(discountPercent: 0, initialPrice: 8.00, finalPrice: 8.00m),
@@ -249,6 +260,21 @@ namespace ProjectV.Appraisers.Tests
             data.AddParameter(parameter, MinMaxDenominator.CreateForCollection(batch, selector));
             appraisal.PrepareCalculation(data);
             return CreateAppraiserWithAllArguments(appraisal);
+        }
+
+        private static TmdbMovieInfo CreateTmdbSample()
+        {
+            return CreateTmdbMovie(votes: 30, average: 6, popularity: 13);
+        }
+
+        private static OmdbMovieInfo CreateOmdbSample()
+        {
+            return CreateOmdbMovie(votes: 50, average: 5, metascore: 70);
+        }
+
+        private static SteamGameInfo CreateSteamSample()
+        {
+            return CreateSteamGame(discountPercent: 25, initialPrice: 13.00, finalPrice: 9.75m);
         }
 
         private static TmdbMovieInfo CreateTmdbMovie(int votes, double average, double popularity)

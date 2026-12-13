@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Globalization;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
@@ -11,21 +12,30 @@ namespace ProjectV.TmdbService.Tests
     [Trait("Category", "Contract")]
     public sealed class TmdbContractTests
     {
+        private const string SearchPath = "/3/search/movie";
+
+        public TmdbContractTests()
+        {
+        }
+
         [Fact]
         public async Task TrySearchMovieAsync_MapsTheRequestedPageAndMovie()
         {
             // Arrange.
+            const string title = "Synthetic Movie";
+            const int pageNumber = 2;
+            const int year = 2020;
             using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/3/search/movie")
-                    .WithParam("query", "Synthetic Movie")
-                    .WithParam("page", "2")
-                    .WithParam("year", "2020"),
+                Request.Create().UsingGet().WithPath(SearchPath)
+                    .WithParam("query", title)
+                    .WithParam("page", pageNumber.ToString(CultureInfo.InvariantCulture))
+                    .WithParam("year", year.ToString(CultureInfo.InvariantCulture)),
                 "search-movie-success.json"
             );
             using var client = CreateClient(server);
 
             // Act.
-            var page = await client.TrySearchMovieAsync("Synthetic Movie", page: 2, year: 2020)
+            var page = await client.TrySearchMovieAsync(title, page: pageNumber, year: year)
                 .WaitAsync(ContractServer.Timeout);
 
             // Assert.
@@ -33,11 +43,11 @@ namespace ProjectV.TmdbService.Tests
             page.Should().NotBeNull();
             var movie = page!.Results.Should().ContainSingle().Which;
             using var scope = new AssertionScope();
-            page.Page.Should().Be(2);
+            page.Page.Should().Be(pageNumber);
             page.TotalPages.Should().Be(2);
             page.TotalResults.Should().Be(21);
             movie.ThingId.Should().Be(12345);
-            movie.Title.Should().Be("Synthetic Movie");
+            movie.Title.Should().Be(title);
             movie.Popularity.Should().Be(12.5);
             movie.VoteCount.Should().Be(9876);
             movie.VoteAverage.Should().Be(7.5);
@@ -49,14 +59,15 @@ namespace ProjectV.TmdbService.Tests
         public async Task TrySearchMovieAsync_NoMatchesReturnsAnEmptyPage()
         {
             // Arrange.
+            const string title = "missing";
             using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/3/search/movie").WithParam("query", "missing"),
+                Request.Create().UsingGet().WithPath(SearchPath).WithParam("query", title),
                 "search-movie-empty.json"
             );
             using var client = CreateClient(server);
 
             // Act.
-            var page = await client.TrySearchMovieAsync("missing").WaitAsync(ContractServer.Timeout);
+            var page = await client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
             server.AssertSingleMatch();

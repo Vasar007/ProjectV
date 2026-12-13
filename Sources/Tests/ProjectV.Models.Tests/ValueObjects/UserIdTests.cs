@@ -7,6 +7,10 @@ namespace ProjectV.Models.Tests.ValueObjects
     [Trait("Category", "Unit")]
     public sealed class UserIdTests : GuidIdTests<UserId>
     {
+        public UserIdTests()
+        {
+        }
+
         #region Helper Methods
 
         protected override UserId None => UserId.None;

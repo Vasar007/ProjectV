@@ -15,7 +15,14 @@ namespace ProjectV.OutputProcessing.Tests
     [Trait("Category", "Integration")]
     public sealed class OutputManagerTests
     {
+        private const string DefaultStorageName = "default";
+        private const string StorageName = "films";
+
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        public OutputManagerTests()
+        {
+        }
 
         #region Constructor Tests
 
@@ -55,7 +62,7 @@ namespace ProjectV.OutputProcessing.Tests
         public void Registration_RejectsNullOutputs()
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
             var actions = new List<Action>
             {
                 () => manager.Add(item: null!),
@@ -77,10 +84,10 @@ namespace ProjectV.OutputProcessing.Tests
         public async Task SaveResults_GroupsByRatingIdAndSortsEachGroupByDescendingScore()
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
             var destination = new OutputTransmitter();
             manager.Add(destination);
-            var flow = manager.CreateFlow("films");
+            var flow = manager.CreateFlow(StorageName);
             var otherId = Guid.Parse("115eb5d4-c041-47d8-a583-9aeb1b820c61");
             var ratings = new[]
             {
@@ -92,13 +99,13 @@ namespace ProjectV.OutputProcessing.Tests
 
             // Act.
             await flow.ProcessAsync(ratings).WaitAsync(Timeout);
-            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+            bool saved = await manager.SaveResults(flow, StorageName).WaitAsync(Timeout);
 
             // Assert.
             var groups = destination.GetResults();
             using var scope = new AssertionScope();
             saved.Should().BeTrue();
-            destination.StorageName.Should().Be("films");
+            destination.StorageName.Should().Be(StorageName);
             groups.Should().HaveCount(2);
             groups.Single(group => group[0].RatingId == Guid.Empty).Should().Equal(ratings[2], ratings[0]);
             groups.Single(group => group[0].RatingId == otherId).Should().Equal(ratings[1], ratings[3]);
@@ -116,7 +123,7 @@ namespace ProjectV.OutputProcessing.Tests
         )
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
             var first = new StubOutputter(firstStatus);
             var last = new StubOutputter(lastStatus);
             var removed = new StubOutputter(success: false);
@@ -125,11 +132,11 @@ namespace ProjectV.OutputProcessing.Tests
             manager.Add(last);
             manager.Add(removed);
             manager.Remove(removed);
-            var flow = manager.CreateFlow("films");
-            await flow.ProcessAsync(new[] { CreateRating(1, 4.5, Guid.Empty) }).WaitAsync(Timeout);
+            var flow = manager.CreateFlow(StorageName);
+            await flow.ProcessAsync(CreateSingleRatingBatch()).WaitAsync(Timeout);
 
             // Act.
-            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+            bool saved = await manager.SaveResults(flow, StorageName).WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -143,12 +150,12 @@ namespace ProjectV.OutputProcessing.Tests
         public async Task SaveResults_FailsWhenThereAreNoDestinations()
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
-            var flow = manager.CreateFlow("films");
-            await flow.ProcessAsync(new[] { CreateRating(1, 4.5, Guid.Empty) }).WaitAsync(Timeout);
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
+            var flow = manager.CreateFlow(StorageName);
+            await flow.ProcessAsync(CreateSingleRatingBatch()).WaitAsync(Timeout);
 
             // Act.
-            bool saved = await manager.SaveResults(flow, "films").WaitAsync(Timeout);
+            bool saved = await manager.SaveResults(flow, StorageName).WaitAsync(Timeout);
 
             // Assert.
             saved.Should().BeFalse();
@@ -161,6 +168,11 @@ namespace ProjectV.OutputProcessing.Tests
         private static OutputManager CreateManagerWithAllArguments(string defaultStorageName)
         {
             return new OutputManager(defaultStorageName);
+        }
+
+        private static RatingDataContainer[] CreateSingleRatingBatch()
+        {
+            return new[] { CreateRating(1, 4.5, Guid.Empty) };
         }
 
         private static RatingDataContainer CreateRating(int id, double score, Guid ratingId)

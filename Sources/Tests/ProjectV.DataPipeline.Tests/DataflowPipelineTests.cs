@@ -14,7 +14,16 @@ namespace ProjectV.DataPipeline.Tests
     [Trait("Category", "Integration")]
     public sealed class DataflowPipelineTests
     {
+        private const string FirstTitle = "Orbit";
+        private const string SecondTitle = FirstTitle + " II";
+        private const double FirstScore = 7.5;
+        private const double SecondScore = 8.25;
+
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        public DataflowPipelineTests()
+        {
+        }
 
         #region Constructor Tests
 
@@ -50,12 +59,12 @@ namespace ProjectV.DataPipeline.Tests
             var pipeline = CreatePipeline(first.Add, second.Add);
 
             // Act.
-            await pipeline.Execute("Orbit").WaitAsync(Timeout);
+            await pipeline.Execute(FirstTitle).WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
             var scores = first.Select(rating => (rating.DataHandler.Title, rating.RatingValue));
-            scores.Should().BeEquivalentTo(new[] { ("Orbit", 7.5), ("Orbit II", 8.25) });
+            scores.Should().BeEquivalentTo(new[] { (FirstTitle, FirstScore), (SecondTitle, SecondScore) });
             second.Should().BeEquivalentTo(first);
             pipeline.OutputtersFlow.Results.Should().BeEquivalentTo(first);
         }
@@ -101,11 +110,11 @@ namespace ProjectV.DataPipeline.Tests
 
         private static async IAsyncEnumerable<BasicInfo> Search(string name)
         {
-            if (name == "Orbit")
+            if (name == FirstTitle)
             {
-                yield return new BasicInfo(1, name, 12, 7.5);
+                yield return new BasicInfo(1, name, 12, FirstScore);
                 await Task.Yield();
-                yield return new BasicInfo(2, name + " II", 30, 8.25);
+                yield return new BasicInfo(2, SecondTitle, 30, SecondScore);
             }
         }
 

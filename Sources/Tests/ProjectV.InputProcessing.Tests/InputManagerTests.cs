@@ -14,7 +14,13 @@ namespace ProjectV.InputProcessing.Tests
     [Trait("Category", "Integration")]
     public sealed class InputManagerTests
     {
+        private const string DefaultStorageName = "default";
+
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        public InputManagerTests()
+        {
+        }
 
         #region Constructor Tests
 
@@ -54,7 +60,7 @@ namespace ProjectV.InputProcessing.Tests
         public void Registration_RejectsNullInputs()
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
             var actions = new List<Action>
             {
                 () => manager.Add(item: null!),
@@ -76,9 +82,13 @@ namespace ProjectV.InputProcessing.Tests
         public async Task CreateFlow_ReadsEachDistinctTitleFromTheRemainingInputs()
         {
             // Arrange.
-            var manager = CreateManagerWithAllArguments("default");
-            var first = CreateInput("Dune", "Dune", "Solaris");
-            var second = CreateInput("Arrival");
+            const string storageName = "films";
+            const string repeatedTitle = "Dune";
+            const string otherTitle = "Solaris";
+            const string secondInputTitle = "Arrival";
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
+            var first = CreateInput(repeatedTitle, repeatedTitle, otherTitle);
+            var second = CreateInput(secondInputTitle);
             var removed = CreateInput("Blade Runner");
             manager.Add(first);
             manager.Add(second);
@@ -90,14 +100,14 @@ namespace ProjectV.InputProcessing.Tests
             // Act.
             var flow = manager.CreateFlow("catalog");
             using var link = flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
-            await flow.ProcessAsync(new[] { "films" }).WaitAsync(Timeout);
+            await flow.ProcessAsync(new[] { storageName }).WaitAsync(Timeout);
             await sink.Completion.WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
-            received.Should().BeEquivalentTo(new[] { "Dune", "Solaris", "Arrival" });
-            first.StorageName.Should().Be("films");
-            second.StorageName.Should().Be("films");
+            received.Should().BeEquivalentTo(new[] { repeatedTitle, otherTitle, secondInputTitle });
+            first.StorageName.Should().Be(storageName);
+            second.StorageName.Should().Be(storageName);
             removed.StorageName.Should().BeEmpty();
         }
 
