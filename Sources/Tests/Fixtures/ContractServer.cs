@@ -3,9 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Runtime.CompilerServices;
 using AwesomeAssertions;
-using NLog.Config;
 using WireMock.Matchers.Request;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
@@ -17,6 +15,9 @@ namespace ProjectV.ContractTests
     [CollectionDefinition(nameof(ContractServer), DisableParallelization = true)]
     public sealed class ContractCollection
     {
+        public ContractCollection()
+        {
+        }
     }
 
     internal sealed class ContractServer : IDisposable
@@ -28,13 +29,6 @@ namespace ProjectV.ContractTests
         private readonly CultureInfo _previousCulture = CultureInfo.CurrentCulture;
 
         public Uri Address { get; }
-
-        [ModuleInitializer]
-        internal static void ConfigureLogging()
-        {
-            // Keep the adapters from opening the application log files.
-            NLog.LogManager.Configuration = new LoggingConfiguration();
-        }
 
         private ContractServer(WireMockServer server)
         {
@@ -50,7 +44,8 @@ namespace ProjectV.ContractTests
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
             string body = File.ReadAllText(path);
-            var server = WireMockServer.Start();
+            // A numeric loopback address keeps the temporary port off external interfaces.
+            var server = WireMockServer.Start("http://127.0.0.1:0");
             try
             {
                 server.Given(request).RespondWith(

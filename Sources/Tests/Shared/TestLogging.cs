@@ -6,7 +6,7 @@ namespace ProjectV.Tests
 {
     internal static class TestLogging
     {
-        // Install the test configuration before any manager creates its static logger.
+        // Keep application log targets out of test runs.
         [ModuleInitializer]
         public static void Initialize()
         {
