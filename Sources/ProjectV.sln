@@ -81,6 +81,12 @@ Project("{6EC3EE1D-3C4E-46DD-8F32-0CC8E7565705}") = "ProjectV.Activities", "Libr
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProjectV.CommonWebApi", "WebServices\ProjectV.CommonWebApi\ProjectV.CommonWebApi.csproj", "{27D2BA49-E628-435D-A35E-FD93F4380B4A}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProjectV.TmdbService.Tests", "Tests\ProjectV.TmdbService.Tests\ProjectV.TmdbService.Tests.csproj", "{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProjectV.OmdbService.Tests", "Tests\ProjectV.OmdbService.Tests\ProjectV.OmdbService.Tests.csproj", "{704F79CD-D1F7-436D-B12F-EBF228EAC80D}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ProjectV.SteamService.Tests", "Tests\ProjectV.SteamService.Tests\ProjectV.SteamService.Tests.csproj", "{EEE89D49-ADCA-42BD-B328-AD1788C42E5F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -207,6 +213,18 @@ Global
 		{27D2BA49-E628-435D-A35E-FD93F4380B4A}.Debug|x64.Build.0 = Debug|x64
 		{27D2BA49-E628-435D-A35E-FD93F4380B4A}.Release|x64.ActiveCfg = Release|x64
 		{27D2BA49-E628-435D-A35E-FD93F4380B4A}.Release|x64.Build.0 = Release|x64
+		{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC}.Debug|x64.ActiveCfg = Debug|x64
+		{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC}.Debug|x64.Build.0 = Debug|x64
+		{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC}.Release|x64.ActiveCfg = Release|x64
+		{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC}.Release|x64.Build.0 = Release|x64
+		{704F79CD-D1F7-436D-B12F-EBF228EAC80D}.Debug|x64.ActiveCfg = Debug|x64
+		{704F79CD-D1F7-436D-B12F-EBF228EAC80D}.Debug|x64.Build.0 = Debug|x64
+		{704F79CD-D1F7-436D-B12F-EBF228EAC80D}.Release|x64.ActiveCfg = Release|x64
+		{704F79CD-D1F7-436D-B12F-EBF228EAC80D}.Release|x64.Build.0 = Release|x64
+		{EEE89D49-ADCA-42BD-B328-AD1788C42E5F}.Debug|x64.ActiveCfg = Debug|x64
+		{EEE89D49-ADCA-42BD-B328-AD1788C42E5F}.Debug|x64.Build.0 = Debug|x64
+		{EEE89D49-ADCA-42BD-B328-AD1788C42E5F}.Release|x64.ActiveCfg = Release|x64
+		{EEE89D49-ADCA-42BD-B328-AD1788C42E5F}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -243,6 +261,9 @@ Global
 		{6464A2B5-DBE6-4257-A4B0-425A1B714133} = {A3BD6BDE-F139-4D02-93C8-F006CF96016D}
 		{CC3827A5-480B-4777-BBDD-371517BA67D6} = {A3BD6BDE-F139-4D02-93C8-F006CF96016D}
 		{27D2BA49-E628-435D-A35E-FD93F4380B4A} = {178A5A26-091E-4A8D-A385-171C3644A7D4}
+		{9ABBE418-8E8D-4A92-A8BC-C24220FD02EC} = {D27F98B1-E100-42F1-A514-69C92FFA9609}
+		{704F79CD-D1F7-436D-B12F-EBF228EAC80D} = {D27F98B1-E100-42F1-A514-69C92FFA9609}
+		{EEE89D49-ADCA-42BD-B328-AD1788C42E5F} = {D27F98B1-E100-42F1-A514-69C92FFA9609}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {53974B8E-8C6D-4149-9607-75A81B754F9D}
