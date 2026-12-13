@@ -25,6 +25,35 @@ namespace ProjectV.Appraisers.Tests
             var actions = new List<(Action act, string paramName)>
             {
                 (() => CreateAppraiserWithAllArguments<TmdbMovieInfo>(appraisal: null!), "appraisal"),
+                (() => new TmdbNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
+                (() => new OmdbNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
+                (() => new SteamNormalizedAppraisal(basicAppraisal: null!), "basicAppraisal"),
+            };
+
+            // Act. / Assert.
+            foreach ((Action act, string paramName) in actions)
+            {
+                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+            }
+        }
+
+        #endregion
+
+        #region PrepareCalculation Tests
+
+        [Fact]
+        public void PrepareCalculation_ShouldThrowArgumentNullException_ForEachRequiredArgument()
+        {
+            // Arrange.
+            var basic = new BasicAppraisalCommon();
+            var tmdb = new TmdbNormalizedAppraisal(basic);
+            var omdb = new OmdbNormalizedAppraisal(basic);
+            var steam = new SteamNormalizedAppraisal(basic);
+            var actions = new List<(Action act, string paramName)>
+            {
+                (() => tmdb.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
+                (() => omdb.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
+                (() => steam.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
             };
 
             // Act. / Assert.
@@ -73,14 +102,14 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_SteamSubtractsTheInitialPriceFromTheFinalPrice()
         {
             // Arrange.
-            var game = CreateSteamGame(discountPercent: 25, initialPrice: 2000, finalPrice: 1500);
+            var game = CreateSteamGame(discountPercent: 25, initialPrice: 19.00, finalPrice: 14.25m);
             var appraiser = CreateAppraiserWithAllArguments(new SteamCommonAppraisal());
 
             // Act.
             var rating = appraiser.GetRatings(game, outputResults: false);
 
             // Assert.
-            rating.RatingValue.Should().Be(-500);
+            rating.RatingValue.Should().Be(-4.75);
         }
 
         [Fact]
@@ -99,21 +128,27 @@ namespace ProjectV.Appraisers.Tests
         }
 
         [Fact]
-        public void GetRatings_ShouldThrowArgumentNullException_ForEachRequiredArgument()
+        public void GetRatings_RequiresProviderRangesEvenWhenTheBaseScoreNeedsNoPreparation()
         {
             // Arrange.
-            var appraiser = CreateAppraiserWithAllArguments(new TmdbCommonAppraisal());
+            var basic = new BasicAppraisalCommon();
+            var tmdb = CreateAppraiserWithAllArguments(new TmdbNormalizedAppraisal(basic));
+            var omdb = CreateAppraiserWithAllArguments(new OmdbNormalizedAppraisal(basic));
+            var steam = CreateAppraiserWithAllArguments(new SteamNormalizedAppraisal(basic));
+            var tmdbMovie = CreateTmdbMovie(votes: 30, average: 6, popularity: 13);
+            var omdbMovie = CreateOmdbMovie(votes: 50, average: 5, metascore: 70);
+            var game = CreateSteamGame(discountPercent: 25, initialPrice: 13.00, finalPrice: 9.75m);
 
-            var actions = new List<(Action act, string paramName)>
-            {
-                (() => appraiser.GetRatings(entityInfo: null!, outputResults: false), "entityInfo"),
-            };
+            // Act.
+            Action rateTmdb = () => tmdb.GetRatings(tmdbMovie, outputResults: false);
+            Action rateOmdb = () => omdb.GetRatings(omdbMovie, outputResults: false);
+            Action rateSteam = () => steam.GetRatings(game, outputResults: false);
 
-            // Act. / Assert.
-            foreach ((Action act, string paramName) in actions)
-            {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
-            }
+            // Assert.
+            using var scope = new AssertionScope();
+            rateTmdb.Should().ThrowExactly<InvalidOperationException>();
+            rateOmdb.Should().ThrowExactly<InvalidOperationException>();
+            rateSteam.Should().ThrowExactly<InvalidOperationException>();
         }
 
         [Fact]
@@ -172,12 +207,12 @@ namespace ProjectV.Appraisers.Tests
         public void GetRatings_SteamIncludesTheNormalizedFinalPrice()
         {
             // Arrange.
-            var game = CreateSteamGame(discountPercent: 25, initialPrice: 1300, finalPrice: 975);
+            var game = CreateSteamGame(discountPercent: 25, initialPrice: 13.00, finalPrice: 9.75m);
             var batch = new[]
             {
-                CreateSteamGame(discountPercent: 0, initialPrice: 800, finalPrice: 800),
+                CreateSteamGame(discountPercent: 0, initialPrice: 8.00, finalPrice: 8.00m),
                 game,
-                CreateSteamGame(discountPercent: 50, initialPrice: 2400, finalPrice: 1200),
+                CreateSteamGame(discountPercent: 50, initialPrice: 24.00, finalPrice: 12.00m),
             };
             var appraiser = CreatePreparedAppraiser(
                 new SteamNormalizedAppraisal(new BasicAppraisalNormalized()),
@@ -226,7 +261,7 @@ namespace ProjectV.Appraisers.Tests
             return AppraisalDataGenerator.Instance.CreateOmdbMovie(votes, average, metascore);
         }
 
-        private static SteamGameInfo CreateSteamGame(int discountPercent, int initialPrice, int finalPrice)
+        private static SteamGameInfo CreateSteamGame(int discountPercent, double initialPrice, decimal finalPrice)
         {
             return AppraisalDataGenerator.Instance.CreateSteamGame(discountPercent, initialPrice, finalPrice);
         }

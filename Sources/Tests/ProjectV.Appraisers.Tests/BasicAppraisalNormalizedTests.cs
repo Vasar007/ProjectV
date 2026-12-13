@@ -111,6 +111,23 @@ namespace ProjectV.Appraisers.Tests
         }
 
         [Fact]
+        public void CalculateRating_RejectsPartialPreparationWithoutTheAverageRange()
+        {
+            // Arrange.
+            var appraisal = new BasicAppraisalNormalized();
+            var item = CreateItem(votes: 30, average: 6);
+            var data = CreateVoteCountData(item);
+
+            // Act.
+            Action prepare = () => appraisal.PrepareCalculation(data);
+            Action calculate = () => appraisal.CalculateRating(item);
+
+            // Assert.
+            prepare.Should().ThrowExactly<ArgumentException>().WithParameterName("parameterName");
+            calculate.Should().ThrowExactly<InvalidOperationException>();
+        }
+
+        [Fact]
         public void CalculateRating_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
@@ -136,6 +153,11 @@ namespace ProjectV.Appraisers.Tests
         private static BasicInfo CreateItem(int votes, double average)
         {
             return AppraisalDataGenerator.Instance.CreateItem(votes, average);
+        }
+
+        private static RawDataContainer CreateVoteCountData(params BasicInfo[] items)
+        {
+            return AppraisalDataGenerator.Instance.CreateVoteCountData(items);
         }
 
         private static RawDataContainer CreateVoteData(params BasicInfo[] items)

@@ -50,7 +50,7 @@ namespace ProjectV.Appraisers.Tests.Helpers.Generators
             );
         }
 
-        public SteamGameInfo CreateSteamGame(int discountPercent, int initialPrice, int finalPrice)
+        public SteamGameInfo CreateSteamGame(int discountPercent, double initialPrice, decimal finalPrice)
         {
             // The Steam mapper stores the discount and original price in the vote fields.
             return new SteamGameInfo(
@@ -67,13 +67,19 @@ namespace ProjectV.Appraisers.Tests.Helpers.Generators
             );
         }
 
-        public RawDataContainer CreateVoteData(IReadOnlyList<BasicInfo> items)
+        public RawDataContainer CreateVoteCountData(IReadOnlyList<BasicInfo> items)
         {
             var data = new RawDataContainer(items);
             data.AddParameter(
                 nameof(BasicInfo.VoteCount),
                 MinMaxDenominator.CreateForCollection(items, item => item.VoteCount)
             );
+            return data;
+        }
+
+        public RawDataContainer CreateVoteData(IReadOnlyList<BasicInfo> items)
+        {
+            var data = CreateVoteCountData(items);
             data.AddParameter(
                 nameof(BasicInfo.VoteAverage),
                 MinMaxDenominator.CreateForCollection(items, item => item.VoteAverage)
