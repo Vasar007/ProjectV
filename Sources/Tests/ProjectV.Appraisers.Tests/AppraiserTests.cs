@@ -1,130 +1,115 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using AwesomeAssertions;
+using AwesomeAssertions.Execution;
+using ProjectV.Appraisers.Tests.Helpers.Generators;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 using Xunit;
 
 namespace ProjectV.Appraisers.Tests
 {
+    [Trait("Category", "Unit")]
     public sealed class AppraiserTests
     {
-        public AppraiserTests()
+        #region Appraiser metadata
+
+        [Fact]
+        public void Tag_IdentifiesTheAppraisedModel()
         {
+            // Arrange.
+            var appraiser = CreateAppraiser();
+
+            // Act.
+            string tag = appraiser.Tag;
+
+            // Assert.
+            tag.Should().Be($"Appraiser<{nameof(BasicInfo)}>");
         }
 
         [Fact]
-        public void CheckTagPropertyDefaultValue()
+        public void TypeId_MatchesTheRegisteredModel()
         {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
+            // Arrange.
+            var appraiser = CreateAppraiser();
 
-            string actualValue = appraiser.Tag;
+            // Act.
+            Type type = appraiser.TypeId;
 
-            string expectedValue = $"Appraiser<{nameof(BasicInfo)}>";
-
-            Assert.NotNull(actualValue);
-            Assert.NotEmpty(actualValue);
-            Assert.Equal(expectedValue, actualValue);
+            // Assert.
+            type.Should().Be(typeof(BasicInfo));
         }
 
         [Fact]
-        public void CheckTypeIdPropertyDefaultValue()
+        public void RatingName_UsesTheCommonAppraisalName()
         {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
+            // Arrange.
+            var appraiser = CreateAppraiser();
 
-            Type actualValue = appraiser.TypeId;
+            // Act.
+            string name = appraiser.RatingName;
 
-            Type expectedValue = typeof(BasicInfo);
-
-            Assert.NotNull(actualValue);
-            Assert.Equal(expectedValue, actualValue);
+            // Assert.
+            name.Should().Be("Common rating");
         }
 
-        [Fact]
-        public void CheckRatingNamePropertyDefaultValue()
-        {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
+        #endregion
 
-            string actualValue = appraiser.RatingName;
-
-            const string expectedValue = "Common rating";
-
-            Assert.NotNull(actualValue);
-            Assert.NotEmpty(actualValue);
-            Assert.Equal(expectedValue, actualValue);
-        }
+        #region GetRatings Tests
 
         [Fact]
-        public void GetRatingsThrowsExceptionBecauseOfNullParameter()
+        public void GetRatings_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
-
-            Assert.Throws<ArgumentNullException>(
-                "entityInfo",
-#pragma warning disable CS8625 // Cannot convert null literal to non-nullable reference type.
-                () => appraiser.GetRatings(entityInfo: null, outputResults: false)
-#pragma warning restore CS8625 // Cannot convert null literal to non-nullable reference type.
-            );
-            Assert.Throws<ArgumentNullException>(
-                "entityInfo",
-#pragma warning disable CS8625 // Cannot convert null literal to non-nullable reference type.
-                () => appraiser.GetRatings(entityInfo: null, outputResults: true)
-#pragma warning restore CS8625 // Cannot convert null literal to non-nullable reference type.
-            );
-        }
-
-        [Fact]
-        public void CallGetRatingsWithConteinerWithOneItem()
-        {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
-
-            Guid ratingId = Guid.Empty;
-
-            var item = new BasicInfo(
-                thingId: 1, title: "Title", voteCount: 10, voteAverage: 9.9
-            );
-
-            var actualValue = appraiser.GetRatings(item, outputResults: false);
-
-            var expectedValue = TestDataCreator.CreateExpectedValueForBasicInfo(ratingId, item)
-                .Single();
-
-            Assert.NotNull(actualValue);
-            Assert.Equal(expectedValue, actualValue);
-        }
-
-        [Fact]
-        public void CallGetRatingsWithConteinerWithThreeItems()
-        {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
-
-            Guid ratingId = Guid.Empty;
-
-            var item1 = new BasicInfo(
-                thingId: 1, title: "Title-1", voteCount: 11, voteAverage: 9.7
-            );
-            var item2 = new BasicInfo(
-               thingId: 2, title: "Title-2", voteCount: 12, voteAverage: 9.8
-           );
-            var item3 = new BasicInfo(
-               thingId: 3, title: "Title-3", voteCount: 13, voteAverage: 9.9
-           );
-            var items = new[] { item1, item2, item3 };
-
-            var actualValue = new List<RatingDataContainer>();
-            for (int index = 0; index < items.Length; ++index)
+            // Arrange.
+            var appraiser = CreateAppraiser();
+            var actions = new List<(Action act, string paramName)>
             {
-                var actualRating = appraiser.GetRatings(items[index], outputResults: false);
-                actualValue.Add(actualRating);
+                (() => appraiser.GetRatings(entityInfo: null!, outputResults: false), "entityInfo"),
+                (() => appraiser.GetRatings(entityInfo: null!, outputResults: true), "entityInfo"),
+            };
+
+            // Act. / Assert.
+            foreach ((Action act, string paramName) in actions)
+            {
+                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
             }
+        }
 
-            var expectedValue = TestDataCreator.CreateExpectedValueForBasicInfo(
-                ratingId, item1, item2, item3
-            );
+        [Fact]
+        public void GetRatings_SingleItem_KeepsTheItemAndEmptyRatingId()
+        {
+            // Arrange.
+            var appraiser = CreateAppraiser();
+            var item = CreateItem(votes: 10, average: 9.9);
 
-            Assert.NotNull(actualValue);
-            Assert.NotEmpty(actualValue);
-            Assert.Equal(expectedValue, actualValue);
+            // Act.
+            var rating = appraiser.GetRatings(item, outputResults: false);
+
+            // Assert.
+            AssertRating(rating, item);
+        }
+
+        [Fact]
+        public void GetRatings_ConsecutiveCalls_KeepEachScoreWithItsItem()
+        {
+            // Arrange.
+            var appraiser = CreateAppraiser();
+            var items = new[]
+            {
+                CreateItem(votes: 11, average: 9.7),
+                CreateItem(votes: 12, average: 9.8),
+                CreateItem(votes: 13, average: 9.9),
+            };
+
+            // Act.
+            var ratings = items.Select(item => appraiser.GetRatings(item, outputResults: false)).ToArray();
+
+            // Assert.
+            for (int i = 0; i < items.Length; i++)
+            {
+                AssertRating(ratings[i], items[i]);
+            }
         }
 
         [Theory]
@@ -136,26 +121,50 @@ namespace ProjectV.Appraisers.Tests
         [InlineData(25)]
         [InlineData(50)]
         [InlineData(100)]
-        public void CallGetRatingsWithConteinerWithRandomData(int itemsCount)
+        public void GetRatings_GeneratedItems_PreserveEachVoteAverage(int count)
         {
-            var appraiser = TestAppraisersCreator.CreateBasicAppraiser();
+            // Arrange.
+            var appraiser = CreateAppraiser();
+            var items = GenerateItems(count);
 
-            Guid ratingId = Guid.Empty;
+            // Act.
+            var ratings = items.Select(item => appraiser.GetRatings(item, outputResults: false)).ToArray();
 
-            var items = TestDataCreator.CreateBasicInfoListRandomly(itemsCount);
-
-            var actualValue = new List<RatingDataContainer>();
-            for (int index = 0; index < items.Count; ++index)
+            // Assert.
+            ratings.Should().HaveCount(count);
+            for (int i = 0; i < count; i++)
             {
-                var actualRating = appraiser.GetRatings(items[index], outputResults: false);
-                actualValue.Add(actualRating);
+                AssertRating(ratings[i], items[i]);
             }
-
-            var expectedValue = TestDataCreator.CreateExpectedValueForBasicInfo(ratingId, items);
-
-            Assert.NotNull(actualValue);
-            Assert.NotEmpty(actualValue);
-            Assert.Equal(expectedValue, actualValue);
         }
+
+        #endregion
+
+        #region Helper Methods
+
+        private static IAppraiser CreateAppraiser()
+        {
+            return TestAppraisersCreator.CreateBasicAppraiser();
+        }
+
+        private static BasicInfo CreateItem(int votes, double average)
+        {
+            return AppraisalDataGenerator.Instance.CreateItem(votes, average);
+        }
+
+        private static IReadOnlyList<BasicInfo> GenerateItems(int count)
+        {
+            return AppraisalDataGenerator.Instance.GenerateItems(count);
+        }
+
+        private static void AssertRating(RatingDataContainer rating, BasicInfo item)
+        {
+            using var scope = new AssertionScope(item.Title);
+            rating.DataHandler.Should().BeSameAs(item);
+            rating.RatingValue.Should().Be(item.VoteAverage);
+            rating.RatingId.Should().Be(Guid.Empty);
+        }
+
+        #endregion
     }
 }
