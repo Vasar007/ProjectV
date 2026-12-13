@@ -18,6 +18,24 @@ namespace ProjectV.Appraisers.Tests.Helpers.Generators
             return new BasicInfo(thingId: 1, title: "Item", voteCount: voteCount, voteAverage: voteAverage);
         }
 
+        public IReadOnlyList<BasicInfo> GenerateItems(int count)
+        {
+            var random = new Random(42);
+            var items = new List<BasicInfo>(count);
+            for (int id = 1; id <= count; id++)
+            {
+                var item = new BasicInfo(
+                    thingId: id,
+                    title: $"Item {id}",
+                    voteCount: random.Next(1, 100000),
+                    voteAverage: random.NextDouble() * 10
+                );
+                items.Add(item);
+            }
+
+            return items;
+        }
+
         public TmdbMovieInfo CreateTmdbMovie(int voteCount, double voteAverage, double popularity)
         {
             return new TmdbMovieInfo(
