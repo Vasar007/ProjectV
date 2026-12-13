@@ -49,10 +49,67 @@ jobs:
       - name: Format check
         run: dotnet format Sources/ProjectV.sln --severity warn --verify-no-changes
 
-      - name: Test (C# projects)
+      - name: Test (Non-Docker)
+        if: matrix.os == 'windows-latest'
+        run: dotnet test Sources/ProjectV.sln --configuration Release --no-build --filter "RequiresDocker!=true"
+
+      # The solution also contains the F# project. Run it once in its own step.
+      - name: Select C# test projects
+        id: projects
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet test Sources/ProjectV.sln --configuration Release --no-build
+        working-directory: Sources
+        run: |
+          jq -n --arg path "$PWD/ProjectV.sln" --args \
+            '{solution: {path: $path, projects: $ARGS.positional}}' \
+            Tests/*/*.csproj > "$RUNNER_TEMP/csharp.slnf"
+
+      # Include untagged tests here so that a missing category cannot hide a test.
+      - name: Test (Unit)
+        if: matrix.os == 'ubuntu-latest'
+        run: >-
+          dotnet test "$RUNNER_TEMP/csharp.slnf" --configuration Release --no-build
+          --filter 'Category!=Integration&Category!=Contract'
+          --collect "XPlat Code Coverage" --settings Sources/Tests/coverlet.runsettings
+          --results-directory "$RUNNER_TEMP/coverage/unit"
+
+      - name: Test (Integration)
+        if: ${{ !cancelled() && steps.projects.outcome == 'success' }}
+        run: >-
+          dotnet test "$RUNNER_TEMP/csharp.slnf" --configuration Release --no-build
+          --filter 'Category=Integration&Category!=Contract'
+          --collect "XPlat Code Coverage" --settings Sources/Tests/coverlet.runsettings
+          --results-directory "$RUNNER_TEMP/coverage/integration"
+
+      - name: Test (Contract)
+        if: ${{ !cancelled() && steps.projects.outcome == 'success' }}
+        run: >-
+          dotnet test "$RUNNER_TEMP/csharp.slnf" --configuration Release --no-build
+          --filter 'Category=Contract'
+          --collect "XPlat Code Coverage" --settings Sources/Tests/coverlet.runsettings
+          --results-directory "$RUNNER_TEMP/coverage/contract"
 
       - name: Test (F# ContentDirectories)
-        if: matrix.os == 'ubuntu-latest'
+        if: ${{ !cancelled() && steps.projects.outcome == 'success' }}
         run: dotnet test Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj --configuration Release --no-build -p:Platform=x64
+
+      - name: Merge coverage and publish the summary
+        id: coverage
+        if: ${{ !cancelled() && steps.projects.outcome == 'success' }}
+        run: |
+          if [[ "${{ job.status }}" == "failure" ]]; then
+            echo 'Some checks failed. Coverage can be incomplete.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          dotnet tool install dotnet-reportgenerator-globaltool --version 5.6.3 --tool-path "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/reportgenerator" \
+            "-reports:$RUNNER_TEMP/coverage/**/coverage.cobertura.xml" \
+            "-targetdir:coverage-report" \
+            "-reporttypes:HtmlInline;MarkdownSummaryGithub"
+          cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the coverage report
+        if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage-report/
+          if-no-files-found: error
