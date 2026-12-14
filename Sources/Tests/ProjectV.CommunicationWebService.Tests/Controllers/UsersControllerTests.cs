@@ -32,7 +32,7 @@ namespace ProjectV.CommunicationWebService.Tests.Controllers
             result.Should().NotBeNull();
             using var scope = new AssertionScope();
             result!.Success.Should().BeFalse();
-            result.ErrorCode.Should().Be("S02");
+            result.ErrorCode.Should().Be(ResponseErrorCodes.SignupDisabled);
         }
 
         [Fact]
@@ -49,8 +49,8 @@ namespace ProjectV.CommunicationWebService.Tests.Controllers
             var result = await response.Content.ReadFromJsonAsync<SignupResponse>();
             result.Should().NotBeNull();
             using var scope = new AssertionScope();
-            result!.ErrorCode.Should().Be("R01");
-            result.ErrorMessage.Should().Be("Missing refresh token details");
+            result!.ErrorCode.Should().Be(ResponseErrorCodes.MissingRefreshTokenDetails);
+            result.ErrorMessage.Should().Be(ResponseErrorMessages.MissingRefreshTokenDetails);
         }
     }
 }

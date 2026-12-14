@@ -89,7 +89,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var error = await login.Content.ReadFromJsonAsync<TokenResponse>();
             error.Should().NotBeNull();
             using var scope = new AssertionScope();
-            error!.ErrorCode.Should().Be("L03");
+            error!.ErrorCode.Should().Be(ResponseErrorCodes.InvalidPassword);
             error.AccessToken.Should().BeNull();
             error.RefreshToken.Should().BeNull();
         }

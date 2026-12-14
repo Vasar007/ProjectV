@@ -37,7 +37,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Assert.
             signup.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
             var rejection = await signup.Content.ReadFromJsonAsync<SignupResponse>();
-            (rejection?.ErrorCode).Should().Be("S02");
+            (rejection?.ErrorCode).Should().Be(ResponseErrorCodes.SignupDisabled);
             login.StatusCode.Should().Be(HttpStatusCode.OK);
             var tokens = await login.Content.ReadFromJsonAsync<TokenResponse>();
             string? token = tokens?.AccessToken?.Token;

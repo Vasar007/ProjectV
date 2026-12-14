@@ -83,7 +83,7 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Processing
                 var error = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "P01",
+                    ErrorCode = ResponseErrorCodes.ProcessingRequestFailed,
                     ErrorMessage = ex.Message
                 };
                 return Result.Error(error);

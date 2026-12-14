@@ -102,8 +102,8 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Configuration
                 var error = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "C01",
-                    ErrorMessage = "Config request failed."
+                    ErrorCode = ResponseErrorCodes.MissingConfiguration,
+                    ErrorMessage = ResponseErrorMessages.MissingConfiguration,
                 };
                 return Result.Error(error);
             }
@@ -114,7 +114,7 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Configuration
                 var error = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "C02",
+                    ErrorCode = ResponseErrorCodes.ConfigurationRequestFailed,
                     ErrorMessage = ex.Message
                 };
                 return Result.Error(error);
