@@ -77,6 +77,24 @@ namespace ProjectV.OutputProcessing.Tests
             }
         }
 
+        [Fact]
+        public void Remove_RegisteredOutput_ReturnsTrueOnlyOnTheFirstCall()
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
+            var output = new OutputTransmitter();
+            manager.Add(output);
+
+            // Act.
+            bool removed = manager.Remove(output);
+            bool removedAgain = manager.Remove(output);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            removed.Should().BeTrue();
+            removedAgain.Should().BeFalse();
+        }
+
         #endregion
 
         #region SaveResults Tests
