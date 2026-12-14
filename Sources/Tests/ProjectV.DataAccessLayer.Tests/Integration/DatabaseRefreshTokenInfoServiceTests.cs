@@ -1,0 +1,95 @@
+﻿using System.Threading.Tasks;
+using AwesomeAssertions;
+using AwesomeAssertions.Execution;
+using ProjectV.DataAccessLayer.Services.Tokens;
+using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Persistence;
+using ProjectV.Models.Authorization.Tokens;
+using ProjectV.Models.Users;
+using Xunit;
+
+namespace ProjectV.DataAccessLayer.Tests.Integration
+{
+    [Collection(nameof(PostgresCollection))]
+    [Trait("Category", "Integration")]
+    [Trait("RequiresDocker", "true")]
+    public sealed class DatabaseRefreshTokenInfoServiceTests : DatabaseTestBase
+    {
+        private readonly DatabaseRefreshTokenInfoService _tokens;
+
+        public DatabaseRefreshTokenInfoServiceTests(PostgresFixture fixture)
+            : base(fixture)
+        {
+            _tokens = new DatabaseRefreshTokenInfoService(Context, new DataAccessLayerMapper());
+        }
+
+        [Fact]
+        public async Task AddAsync_PersistsTheOwnerAndExpiry()
+        {
+            // Arrange.
+            var token = CreateToken();
+
+            // Act.
+            int written = await _tokens.AddAsync(token);
+            Context.ChangeTracker.Clear();
+            var stored = await _tokens.FindByIdAsync(token.Id);
+
+            // Assert.
+            written.Should().Be(1);
+            AssertToken(stored, token);
+        }
+
+        [Fact]
+        public async Task FindByUserIdAsync_MultipleOwners_ReturnsEachOwnersToken()
+        {
+            // Arrange.
+            var first = CreateToken();
+            var second = CreateToken();
+            await _tokens.AddAsync(first);
+            await _tokens.AddAsync(second);
+            Context.ChangeTracker.Clear();
+
+            // Act.
+            var secondMatch = await _tokens.FindByUserIdAsync(second.UserId);
+            var firstMatch = await _tokens.FindByUserIdAsync(first.UserId);
+
+            // Assert.
+            AssertToken(secondMatch, second);
+            AssertToken(firstMatch, first);
+        }
+
+        [Fact]
+        public async Task FindByUserIdAsync_UnknownOwner_ReturnsNull()
+        {
+            // Arrange.
+            await _tokens.AddAsync(CreateToken());
+            Context.ChangeTracker.Clear();
+
+            // Act.
+            var match = await _tokens.FindByUserIdAsync(UserId.Create());
+
+            // Assert.
+            match.Should().BeNull();
+        }
+
+        #region Helper Methods
+
+        private static RefreshTokenInfo CreateToken()
+        {
+            return RecordGenerator.Instance.CreateToken(UserId.Create());
+        }
+
+        private static void AssertToken(RefreshTokenInfo? actual, RefreshTokenInfo expected)
+        {
+            actual.Should().NotBeNull();
+            using var scope = new AssertionScope();
+            actual!.Id.Should().Be(expected.Id);
+            actual.UserId.Should().Be(expected.UserId);
+            actual.TokenHash.Should().Be(expected.TokenHash);
+            actual.TokenSalt.Should().Be(expected.TokenSalt);
+            actual.CreationTimeUtc.Should().Be(expected.CreationTimeUtc);
+            actual.ExpiryDateUtc.Should().Be(expected.ExpiryDateUtc);
+        }
+
+        #endregion
+    }
+}

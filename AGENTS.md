@@ -13,9 +13,12 @@ The code is in `Sources/`. Run each command below from the repo root.
 ```shell
 dotnet restore Sources/ProjectV.sln
 dotnet build   Sources/ProjectV.sln --configuration Release --no-restore
-dotnet test    Sources/ProjectV.sln --configuration Release --no-build    # all C# tests
+# The PostgreSQL integration tests use Testcontainers. Start Docker with Linux containers for the full run.
+dotnet test    Sources/ProjectV.sln --configuration Release --no-build
+# Without Docker, run the other tests.
+dotnet test    Sources/ProjectV.sln --configuration Release --no-build --filter "RequiresDocker!=true"
 dotnet test    Sources/ProjectV.sln --configuration Release --no-build --filter "FullyQualifiedName~MyTestMethod"
-# F# tests: the .sln test run does not find them. Run them after the solution build:
+# To run just the F# tests after the solution build:
 dotnet test    Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj --configuration Release --no-build -p:Platform=x64
 dotnet format  Sources/ProjectV.sln --severity warn --verify-no-changes   # style gate of CI
 # Windows only, with the WPF DesktopApp:

@@ -56,9 +56,14 @@ namespace ProjectV.DataAccessLayer.Services.Users
 
         public async Task<UserInfo?> FindByUserNameAsync(UserName userName)
         {
+            // Let PostgreSQL compare both values under the same locale. User names are literal text.
+            string pattern = (userName.Value ?? string.Empty)
+                .Replace("!", "!!")
+                .Replace("%", "!%")
+                .Replace("_", "!_");
             UserDbInfo? userDbModel = await _context.ExecuteIfCanUseDb(
                 () => _context.GetUserDbSet(),
-                dbSet => dbSet.SingleOrDefaultAsync(user => user.WrappedUserName == userName)
+                dbSet => dbSet.SingleOrDefaultAsync(user => EF.Functions.ILike(user.UserName, pattern, "!"))
             );
 
             return userDbModel is null ? null : _mapper.MapToUserInfo(userDbModel);
