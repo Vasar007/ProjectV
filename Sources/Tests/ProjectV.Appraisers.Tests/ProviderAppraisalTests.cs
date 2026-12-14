@@ -40,7 +40,7 @@ namespace ProjectV.Appraisers.Tests
                 (() => new SteamNormalizedAppraisal(basicAppraisal: null!), basicParameter),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach ((Action act, string paramName) in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
@@ -67,7 +67,7 @@ namespace ProjectV.Appraisers.Tests
                 (() => steam.PrepareCalculation(rawDataContainer: null!), parameterName),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach ((Action act, string paramName) in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
@@ -79,20 +79,21 @@ namespace ProjectV.Appraisers.Tests
         #region GetRatings Tests
 
         [Fact]
-        public void GetRatings_TmdbUsesPopularityAndKeepsTheMovie()
+        public void GetRatings_ConsecutiveTmdbCalls_KeepEachMovieAndItsExactPopularity()
         {
             // Arrange.
-            var movie = CreateTmdbMovie(votes: 100, average: 8.25, popularity: 12.5);
+            var first = CreateTmdbMovie(votes: 100, average: 8.25, popularity: 12.34);
+            var second = CreateTmdbMovie(votes: 65, average: 7.5, popularity: 9.876);
             var appraiser = CreateAppraiserWithAllArguments(new TmdbCommonAppraisal());
 
             // Act.
-            var rating = appraiser.GetRatings(movie, outputResults: false);
+            var firstRating = appraiser.GetRatings(first, outputResults: false);
+            var secondRating = appraiser.GetRatings(second, outputResults: false);
 
             // Assert.
             using var scope = new AssertionScope();
-            rating.RatingValue.Should().Be(movie.Popularity);
-            rating.DataHandler.Should().BeSameAs(movie);
-            rating.RatingId.Should().Be(Guid.Empty);
+            AssertTmdbRating(firstRating, first);
+            AssertTmdbRating(secondRating, second);
         }
 
         [Fact]
@@ -290,6 +291,13 @@ namespace ProjectV.Appraisers.Tests
         private static SteamGameInfo CreateSteamGame(int discountPercent, double initialPrice, decimal finalPrice)
         {
             return AppraisalDataGenerator.Instance.CreateSteamGame(discountPercent, initialPrice, finalPrice);
+        }
+
+        private static void AssertTmdbRating(RatingDataContainer rating, TmdbMovieInfo movie)
+        {
+            rating.RatingValue.Should().Be(movie.Popularity);
+            rating.DataHandler.Should().BeSameAs(movie);
+            rating.RatingId.Should().Be(Guid.Empty);
         }
 
         #endregion

@@ -37,7 +37,7 @@ namespace ProjectV.Appraisers.Tests
                 (() => manager.Add(item: null!), "item"),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach ((Action act, string paramName) in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
@@ -56,7 +56,7 @@ namespace ProjectV.Appraisers.Tests
             // Act.
             manager.Add(appraiser);
             manager.Add(appraiser);
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), first, second);
+            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [first, second]);
 
             // Assert.
             double[] expected = { first.VoteAverage, second.VoteAverage };
@@ -73,7 +73,7 @@ namespace ProjectV.Appraisers.Tests
             // Act.
             manager.Add(CreateBasicAppraiser());
             manager.Add(new RecordingAppraiser());
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), item);
+            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [item]);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -96,7 +96,7 @@ namespace ProjectV.Appraisers.Tests
                 (() => manager.Remove(item: null!), "item"),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach ((Action act, string paramName) in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
@@ -116,7 +116,7 @@ namespace ProjectV.Appraisers.Tests
             // Act.
             bool removed = manager.Remove(basic);
             bool removedAgain = manager.Remove(basic);
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), movie);
+            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [movie]);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -134,19 +134,25 @@ namespace ProjectV.Appraisers.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public async Task CreateFlow_ForwardsTheOutputSetting(bool outputResults)
+        public async Task CreateFlow_RepeatedRegistration_CallsTheAppraiserOnceWithTheOutputSetting(bool outputResults)
         {
             // Arrange.
             var manager = new AppraisersManager(outputResults);
             var appraiser = new RecordingAppraiser();
             manager.Add(appraiser);
+            manager.Add(appraiser);
             var item = CreateItem(votes: 18, average: 7.5);
 
             // Act.
-            await CollectRatingsAsync(manager.CreateFlow(), item);
+            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [item]);
 
             // Assert.
-            appraiser.OutputResults.Should().Be(outputResults);
+            var call = appraiser.Calls.Should().ContainSingle().Which;
+            var rating = ratings.Should().ContainSingle().Which;
+            using var scope = new AssertionScope();
+            call.OutputResults.Should().Be(outputResults);
+            rating.Should().BeSameAs(call.Rating);
+            rating.DataHandler.Should().BeSameAs(item);
         }
 
         [Fact]
@@ -163,8 +169,8 @@ namespace ProjectV.Appraisers.Tests
             manager.Remove(basic);
             manager.Add(new RecordingAppraiser());
             var secondFlow = manager.CreateFlow();
-            var first = await CollectRatingsAsync(firstFlow, item);
-            var second = await CollectRatingsAsync(secondFlow, item);
+            var first = await CollectRatingsAsync(firstFlow, [item]);
+            var second = await CollectRatingsAsync(secondFlow, [item]);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -178,7 +184,7 @@ namespace ProjectV.Appraisers.Tests
 
         private static async Task<IReadOnlyList<RatingDataContainer>> CollectRatingsAsync(
             AppraisersFlow flow,
-            params BasicInfo[] items
+            BasicInfo[] items
         )
         {
             var results = new List<RatingDataContainer>();
