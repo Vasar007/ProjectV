@@ -19,10 +19,17 @@ namespace ProjectV.DataPipeline.Tests
         private const double FirstScore = 7.5;
         private const double SecondScore = 8.25;
 
+        private static readonly Guid FirstRatingId = Guid.Parse("df1386a9-6d3c-4c54-9826-d9e9d8597b18");
+        private static readonly Guid SecondRatingId = Guid.Parse("5b0713b7-981c-42d2-9720-29673ac5f8ee");
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+        private readonly BasicInfo _firstMatch;
+        private readonly BasicInfo _secondMatch;
 
         public DataflowPipelineTests()
         {
+            _firstMatch = new BasicInfo(1, FirstTitle, 12, voteAverage: 8.7);
+            _secondMatch = new BasicInfo(2, SecondTitle, 30, voteAverage: 6.25);
         }
 
         #region Constructor Tests
@@ -39,7 +46,7 @@ namespace ProjectV.DataPipeline.Tests
                 (() => CreatePipelineWithAllArguments(inputtersFlow: input, outputtersFlow: null!), "outputtersFlow"),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach ((Action act, string paramName) in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
@@ -56,17 +63,16 @@ namespace ProjectV.DataPipeline.Tests
             // Arrange.
             var first = new ConcurrentBag<RatingDataContainer>();
             var second = new ConcurrentBag<RatingDataContainer>();
-            var pipeline = CreatePipeline(first.Add, second.Add);
+            var pipeline = CreatePipeline([first.Add, second.Add]);
 
             // Act.
             await pipeline.Execute(FirstTitle).WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
-            var scores = first.Select(rating => (rating.DataHandler.Title, rating.RatingValue));
-            scores.Should().BeEquivalentTo(new[] { (FirstTitle, FirstScore), (SecondTitle, SecondScore) });
-            second.Should().BeEquivalentTo(first);
-            pipeline.OutputtersFlow.Results.Should().BeEquivalentTo(first);
+            AssertRatings(first, nameof(first));
+            AssertRatings(second, nameof(second));
+            AssertRatings(pipeline.OutputtersFlow.Results, nameof(OutputtersFlow.Results));
         }
 
         [Fact]
@@ -74,7 +80,7 @@ namespace ProjectV.DataPipeline.Tests
         {
             // Arrange.
             var received = new ConcurrentBag<RatingDataContainer>();
-            var pipeline = CreatePipeline(received.Add);
+            var pipeline = CreatePipeline([received.Add]);
 
             // Act.
             await pipeline.Execute("Unknown").WaitAsync(Timeout);
@@ -96,7 +102,7 @@ namespace ProjectV.DataPipeline.Tests
             return new DataflowPipeline(inputtersFlow, outputtersFlow);
         }
 
-        private static DataflowPipeline CreatePipeline(params Action<RatingDataContainer>[] destinations)
+        private DataflowPipeline CreatePipeline(Action<RatingDataContainer>[] destinations)
         {
             var input = new InputtersFlow(new Func<string, IEnumerable<string>>[] { name => new[] { name } });
             var crawlers = new CrawlersFlow(new Func<string, IAsyncEnumerable<BasicInfo>>[] { Search });
@@ -108,19 +114,36 @@ namespace ProjectV.DataPipeline.Tests
             return CreatePipelineWithAllArguments(input, output);
         }
 
-        private static async IAsyncEnumerable<BasicInfo> Search(string name)
+        private async IAsyncEnumerable<BasicInfo> Search(string name)
         {
             if (name == FirstTitle)
             {
-                yield return new BasicInfo(1, name, 12, FirstScore);
+                yield return _firstMatch;
                 await Task.Yield();
-                yield return new BasicInfo(2, SecondTitle, 30, SecondScore);
+                yield return _secondMatch;
             }
         }
 
         private static RatingDataContainer Rate(BasicInfo item)
         {
-            return new RatingDataContainer(item, item.VoteAverage, Guid.Empty);
+            return item.Title == FirstTitle
+                ? new RatingDataContainer(item, FirstScore, FirstRatingId)
+                : new RatingDataContainer(item, SecondScore, SecondRatingId);
+        }
+
+        private void AssertRatings(IEnumerable<RatingDataContainer> ratings, string destination)
+        {
+            using var scope = new AssertionScope(destination);
+            var actual = ratings.ToArray();
+            var scores = actual.Select(rating => (rating.DataHandler.Title, rating.RatingValue, rating.RatingId));
+            var expected = new[]
+            {
+                (FirstTitle, FirstScore, FirstRatingId),
+                (SecondTitle, SecondScore, SecondRatingId),
+            };
+            scores.Should().BeEquivalentTo(expected);
+            actual.Should().Contain(rating => ReferenceEquals(rating.DataHandler, _firstMatch));
+            actual.Should().Contain(rating => ReferenceEquals(rating.DataHandler, _secondMatch));
         }
 
         #endregion
