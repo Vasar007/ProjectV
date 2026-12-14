@@ -7,6 +7,7 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.DataPipeline.Tests
@@ -14,6 +15,8 @@ namespace ProjectV.DataPipeline.Tests
     [Trait("Category", "Integration")]
     public sealed class DataflowPipelineTests
     {
+        private readonly record struct RatingSnapshot(string Title, double Score, Guid RatingId);
+
         private const string FirstTitle = "Orbit";
         private const string SecondTitle = FirstTitle + " II";
         private const double FirstScore = 7.5;
@@ -42,16 +45,16 @@ namespace ProjectV.DataPipeline.Tests
             // Arrange.
             var input = new InputtersFlow(Array.Empty<Func<string, IEnumerable<string>>>());
             var output = new OutputtersFlow(Array.Empty<Action<RatingDataContainer>>());
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => CreatePipelineWithAllArguments(inputtersFlow: null!, outputtersFlow: output), "inputtersFlow"),
-                (() => CreatePipelineWithAllArguments(inputtersFlow: input, outputtersFlow: null!), "outputtersFlow"),
+                new(() => CreatePipelineWithAllArguments(inputtersFlow: null!, outputtersFlow: output), "inputtersFlow"),
+                new(() => CreatePipelineWithAllArguments(inputtersFlow: input, outputtersFlow: null!), "outputtersFlow"),
             };
 
             // Act & Assert.
-            foreach ((Action act, string paramName) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
@@ -145,11 +148,11 @@ namespace ProjectV.DataPipeline.Tests
         {
             using var scope = new AssertionScope(destination);
             var actual = ratings.ToArray();
-            var scores = actual.Select(rating => (rating.DataHandler.Title, rating.RatingValue, rating.RatingId));
+            var scores = actual.Select(r => new RatingSnapshot(r.DataHandler.Title, r.RatingValue, r.RatingId));
             var expected = new[]
             {
-                (FirstTitle, FirstScore, FirstRatingId),
-                (SecondTitle, SecondScore, SecondRatingId),
+                new RatingSnapshot(FirstTitle, FirstScore, FirstRatingId),
+                new RatingSnapshot(SecondTitle, SecondScore, SecondRatingId),
             };
             scores.Should().BeEquivalentTo(expected);
             actual.Should().Contain(rating => ReferenceEquals(rating.DataHandler, _firstMatch));

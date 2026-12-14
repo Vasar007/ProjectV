@@ -4,4 +4,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Appraisers\ProjectV.Appraisers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\NullArgumentCase.cs" Link="Shared\NullArgumentCase.cs" />
+  </ItemGroup>
+
 </Project>

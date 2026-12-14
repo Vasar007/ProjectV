@@ -6,6 +6,7 @@ using AwesomeAssertions.Execution;
 using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Appraisers.Tests
@@ -68,16 +69,16 @@ namespace ProjectV.Appraisers.Tests
             // Arrange.
             const string parameterName = "entityInfo";
             var appraiser = CreateAppraiser();
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => appraiser.GetRatings(entityInfo: null!, outputResults: false), parameterName),
-                (() => appraiser.GetRatings(entityInfo: null!, outputResults: true), parameterName),
+                new(() => appraiser.GetRatings(entityInfo: null!, outputResults: false), parameterName),
+                new(() => appraiser.GetRatings(entityInfo: null!, outputResults: true), parameterName),
             };
 
-            // Act. / Assert.
-            foreach ((Action act, string paramName) in actions)
+            // Act & Assert.
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

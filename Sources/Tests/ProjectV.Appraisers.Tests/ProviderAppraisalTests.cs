@@ -9,6 +9,7 @@ using ProjectV.Appraisers.Appraisals.Movie.Tmdb;
 using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Appraisers.Tests
@@ -32,18 +33,18 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             const string basicParameter = "basicAppraisal";
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => CreateAppraiserWithAllArguments<TmdbMovieInfo>(appraisal: null!), "appraisal"),
-                (() => new TmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
-                (() => new OmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
-                (() => new SteamNormalizedAppraisal(basicAppraisal: null!), basicParameter),
+                new(() => CreateAppraiserWithAllArguments<TmdbMovieInfo>(appraisal: null!), "appraisal"),
+                new(() => new TmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
+                new(() => new OmdbNormalizedAppraisal(basicAppraisal: null!), basicParameter),
+                new(() => new SteamNormalizedAppraisal(basicAppraisal: null!), basicParameter),
             };
 
             // Act & Assert.
-            foreach ((Action act, string paramName) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
@@ -60,17 +61,17 @@ namespace ProjectV.Appraisers.Tests
             var tmdb = new TmdbNormalizedAppraisal(basic);
             var omdb = new OmdbNormalizedAppraisal(basic);
             var steam = new SteamNormalizedAppraisal(basic);
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => tmdb.PrepareCalculation(rawDataContainer: null!), parameterName),
-                (() => omdb.PrepareCalculation(rawDataContainer: null!), parameterName),
-                (() => steam.PrepareCalculation(rawDataContainer: null!), parameterName),
+                new(() => tmdb.PrepareCalculation(rawDataContainer: null!), parameterName),
+                new(() => omdb.PrepareCalculation(rawDataContainer: null!), parameterName),
+                new(() => steam.PrepareCalculation(rawDataContainer: null!), parameterName),
             };
 
             // Act & Assert.
-            foreach ((Action act, string paramName) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

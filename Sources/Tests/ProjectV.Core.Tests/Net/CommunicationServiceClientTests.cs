@@ -11,6 +11,7 @@ using ProjectV.Configuration.Options;
 using ProjectV.Core.Services.Clients;
 using ProjectV.Core.Tests.Helpers.Stubs.Http;
 using ProjectV.Models.WebServices.Requests;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Net
@@ -38,17 +39,17 @@ namespace ProjectV.Core.Tests.Net
             var factory = CreateFactory(handler);
             var options = CreateServiceOptions();
             var user = new UserServiceOptions();
-            var cases = new List<(Action Act, string Parameter)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => CreateClient(null!, options, user), "httpClientFactory"),
-                (() => CreateClient(factory, null!, user), "serviceOptions"),
-                (() => CreateClient(factory, options, null!), "userServiceOptions"),
+                new(() => CreateClient(null!, options, user), "httpClientFactory"),
+                new(() => CreateClient(factory, null!, user), "serviceOptions"),
+                new(() => CreateClient(factory, options, null!), "userServiceOptions"),
             };
 
             // Act & Assert.
-            foreach (var (act, parameter) in cases)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(parameter);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

@@ -7,6 +7,7 @@ using ProjectV.Core.ShellBuilders;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Core.Tests.ShellBuilders
@@ -22,16 +23,16 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void Constructor_RejectsMissingDocumentOrRoot()
         {
             // Arrange.
-            var cases = new List<(Action Act, string Parameter)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => CreateBuilder(null!), "configuration"),
-                (() => CreateBuilder(new XDocument()), "Root"),
+                new(() => CreateBuilder(null!), "configuration"),
+                new(() => CreateBuilder(new XDocument()), "Root"),
             };
 
             // Act & Assert.
-            foreach (var (act, parameter) in cases)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(parameter);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
