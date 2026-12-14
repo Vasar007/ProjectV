@@ -46,8 +46,21 @@ namespace ProjectV.SteamService.Tests
             );
         }
 
-        [Fact]
-        public async Task TryGetSteamAppAsync_MapsTheRequestedGameAndDiscount()
+        public static TheoryData<string, int, double, decimal, int> GameDetails => new()
+        {
+            { "app-detail-success.json", 16, 19.0, 14.25m, 25 },
+            { "app-detail-zero-price.json", 0, 0.0, 0m, 0 },
+        };
+
+        [Theory]
+        [MemberData(nameof(GameDetails))]
+        public async Task TryGetSteamAppAsync_MapsTheRequestedGameAndDiscount(
+            string fixture,
+            int requiredAge,
+            double initialPrice,
+            decimal finalPrice,
+            int discountPercent
+        )
         {
             // Arrange.
             const int gameId = 730;
@@ -56,7 +69,7 @@ namespace ProjectV.SteamService.Tests
                     .WithParam("appids", gameId.ToString(CultureInfo.InvariantCulture))
                     .WithParam("cc", "US")
                     .WithParam("l", "english"),
-                "app-detail-success.json"
+                fixture
             );
             using var client = CreateClient(server);
             using var timeout = new CancellationTokenSource(ContractServer.Timeout);
@@ -75,13 +88,13 @@ namespace ProjectV.SteamService.Tests
             using var scope = new AssertionScope();
             game!.ThingId.Should().Be(gameId);
             game.Title.Should().Be("Synthetic Game Alpha");
-            game.RequiredAge.Should().Be(16);
+            game.RequiredAge.Should().Be(requiredAge);
             game.PosterPath.Should().Be("https://example.test/header.jpg");
             game.GenreIds.Should().Equal(1, 2);
-            game.Price.Should().Be(14.25m);
+            game.Price.Should().Be(finalPrice);
             // Steam uses the vote fields for discount percent and original price.
-            game.VoteCount.Should().Be(25);
-            game.VoteAverage.Should().Be(19.0);
+            game.VoteCount.Should().Be(discountPercent);
+            game.VoteAverage.Should().Be(initialPrice);
         }
 
         [Fact]
