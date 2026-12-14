@@ -9,6 +9,8 @@ using ProjectV.IO.Output.WebService;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 using ProjectV.OutputProcessing.Tests.Helpers.Stubs.Outputters;
+using ProjectV.OutputProcessing.Tests.TestCases;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.OutputProcessing.Tests
@@ -136,20 +138,16 @@ namespace ProjectV.OutputProcessing.Tests
         }
 
         [Theory]
-        [InlineData(true, true, true)]
-        [InlineData(true, false, false)]
-        [InlineData(false, true, false)]
-        [InlineData(false, false, false)]
+        [ClassData(typeof(DestinationResultsCases))]
         public async Task SaveResults_SucceedsOnlyIfEveryRegisteredDestinationAcceptsTheBatch(
-            bool firstStatus,
-            bool lastStatus,
-            bool expected
+            TestCase<DestinationResults> testCase
         )
         {
             // Arrange.
+            var results = testCase.Value;
             var manager = CreateManagerWithAllArguments(DefaultStorageName);
-            var first = new StubOutputter(firstStatus);
-            var last = new StubOutputter(lastStatus);
+            var first = new StubOutputter(results.FirstSucceeded);
+            var last = new StubOutputter(results.LastSucceeded);
             var removed = new StubOutputter(success: false);
             manager.Add(first);
             manager.Add(first);
@@ -164,7 +162,7 @@ namespace ProjectV.OutputProcessing.Tests
 
             // Assert.
             using var scope = new AssertionScope();
-            saved.Should().Be(expected);
+            saved.Should().Be(results.ExpectedSuccess);
             first.SaveCount.Should().Be(1);
             last.SaveCount.Should().Be(1);
             removed.SaveCount.Should().Be(0);

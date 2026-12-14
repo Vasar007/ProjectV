@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\NullArgumentCase.cs" Link="Shared\NullArgumentCase.cs" />
   </ItemGroup>
 

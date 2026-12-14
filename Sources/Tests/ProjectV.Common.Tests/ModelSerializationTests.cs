@@ -2,8 +2,10 @@
 using AwesomeAssertions.Execution;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using ProjectV.Common.Tests.TestCases;
 using ProjectV.Json;
 using ProjectV.Models.Data;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.Common.Tests
@@ -11,11 +13,6 @@ namespace ProjectV.Common.Tests
     [Trait("Category", "Unit")]
     public sealed class ModelSerializationTests
     {
-        private const int ThingId = 42;
-        private const string Title = "Arrival \"Ω\"";
-        private const int VoteCount = 100;
-        private const double VoteAverage = 8.125;
-
         public ModelSerializationTests()
         {
         }
@@ -23,20 +20,13 @@ namespace ProjectV.Common.Tests
         #region BasicInfo Tests
 
         [Theory]
-        [InlineData(Formatting.None, ThingId, Title, VoteCount, VoteAverage)]
-        [InlineData(Formatting.Indented, ThingId, Title, VoteCount, VoteAverage)]
-        [InlineData(Formatting.Indented, 0, "", 0, 0.0)]
-        public void BasicInfo_RoundTrip_PreservesTheFieldsAndJsonNames(
-            Formatting formatting,
-            int thingId,
-            string title,
-            int voteCount,
-            double voteAverage
-        )
+        [ClassData(typeof(BasicInfoRoundTripCases))]
+        public void BasicInfo_RoundTrip_PreservesTheFieldsAndJsonNames(TestCase<BasicInfoRoundTrip> testCase)
         {
             // Arrange.
-            var item = CreateItem(thingId, title, voteCount, voteAverage);
-            var settings = formatting == Formatting.Indented
+            var sample = testCase.Value;
+            var item = CreateItem(sample.ThingId, sample.Title, sample.VoteCount, sample.VoteAverage);
+            var settings = sample.Formatting == Formatting.Indented
                 ? JsonHelper.DefaultSerializerSettings
                 : new JsonSerializerSettings { Formatting = Formatting.None };
 
@@ -48,16 +38,16 @@ namespace ProjectV.Common.Tests
             var fields = JObject.Parse(json);
             restored.Should().NotBeNull();
             using var scope = new AssertionScope();
-            json.Contains('\n').Should().Be(formatting == Formatting.Indented);
+            json.Contains('\n').Should().Be(sample.Formatting == Formatting.Indented);
             fields.Value<string>("Kind").Should().Be("BasicInfo");
-            fields.Value<int?>("ThingId").Should().Be(thingId);
-            fields.Value<string>("Title").Should().Be(title);
-            fields.Value<int?>("VoteCount").Should().Be(voteCount);
-            fields.Value<double?>("VoteAverage").Should().Be(voteAverage);
-            restored!.ThingId.Should().Be(thingId);
-            restored.Title.Should().Be(title);
-            restored.VoteCount.Should().Be(voteCount);
-            restored.VoteAverage.Should().Be(voteAverage);
+            fields.Value<int?>("ThingId").Should().Be(sample.ThingId);
+            fields.Value<string>("Title").Should().Be(sample.Title);
+            fields.Value<int?>("VoteCount").Should().Be(sample.VoteCount);
+            fields.Value<double?>("VoteAverage").Should().Be(sample.VoteAverage);
+            restored!.ThingId.Should().Be(sample.ThingId);
+            restored.Title.Should().Be(sample.Title);
+            restored.VoteCount.Should().Be(sample.VoteCount);
+            restored.VoteAverage.Should().Be(sample.VoteAverage);
         }
 
         #endregion

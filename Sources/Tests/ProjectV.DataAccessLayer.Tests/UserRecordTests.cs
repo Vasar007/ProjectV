@@ -3,6 +3,8 @@ using AwesomeAssertions;
 using ProjectV.DataAccessLayer.Services.Tokens.Models;
 using ProjectV.DataAccessLayer.Services.Users.Models;
 using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Users;
+using ProjectV.DataAccessLayer.Tests.TestCases;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.DataAccessLayer.Tests
@@ -10,8 +12,6 @@ namespace ProjectV.DataAccessLayer.Tests
     [Trait("Category", "Unit")]
     public sealed class UserRecordTests
     {
-        private const string Blank = " ";
-
         public UserRecordTests()
         {
         }
@@ -32,23 +32,18 @@ namespace ProjectV.DataAccessLayer.Tests
         }
 
         [Theory]
-        [InlineData(Blank, UserDataGenerator.PasswordHash, UserDataGenerator.PasswordSalt, "userName")]
-        [InlineData(UserDataGenerator.UserName, Blank, UserDataGenerator.PasswordSalt, "password")]
-        [InlineData(UserDataGenerator.UserName, UserDataGenerator.PasswordHash, Blank, "passwordSalt")]
-        public void Constructor_BlankUserField_ReportsTheOffendingParameter(
-            string userName,
-            string password,
-            string passwordSalt,
-            string parameter)
+        [ClassData(typeof(BlankUserFieldCases))]
+        public void Constructor_BlankUserField_ReportsTheOffendingParameter(TestCase<BlankUserField> testCase)
         {
             // Arrange.
+            var input = testCase.Value;
             var userId = Guid.NewGuid();
 
             // Act.
-            Action create = () => CreateUser(userId, userName, password, passwordSalt);
+            var create = () => CreateUser(userId, input.UserName, input.Password, input.PasswordSalt);
 
             // Assert.
-            create.Should().Throw<ArgumentException>().WithParameterName(parameter);
+            create.Should().Throw<ArgumentException>().WithParameterName(input.ParameterName);
         }
 
         #endregion

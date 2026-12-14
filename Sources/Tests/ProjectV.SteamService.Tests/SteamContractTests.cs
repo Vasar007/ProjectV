@@ -7,6 +7,8 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
 using ProjectV.SteamService.Models;
+using ProjectV.SteamService.Tests.TestCases;
+using ProjectV.Tests.Cases;
 using WireMock.RequestBuilders;
 using Xunit;
 using SteamSdk = SteamWebApiLib.SteamApiClient;
@@ -46,30 +48,19 @@ namespace ProjectV.SteamService.Tests
             );
         }
 
-        public static TheoryData<string, int, double, decimal, int> GameDetails => new()
-        {
-            { "app-detail-success.json", 16, 19.0, 14.25m, 25 },
-            { "app-detail-zero-price.json", 0, 0.0, 0m, 0 },
-        };
-
         [Theory]
-        [MemberData(nameof(GameDetails))]
-        public async Task TryGetSteamAppAsync_MapsTheRequestedGameAndDiscount(
-            string fixture,
-            int requiredAge,
-            double initialPrice,
-            decimal finalPrice,
-            int discountPercent
-        )
+        [ClassData(typeof(SteamGameDetailsCases))]
+        public async Task TryGetSteamAppAsync_MapsTheRequestedGameAndDiscount(TestCase<SteamGameDetails> testCase)
         {
             // Arrange.
+            var expected = testCase.Value;
             const int gameId = 730;
             using var server = ContractServer.Start(
                 Request.Create().UsingGet().WithPath(DetailsPath)
                     .WithParam("appids", gameId.ToString(CultureInfo.InvariantCulture))
                     .WithParam("cc", "US")
                     .WithParam("l", "english"),
-                fixture
+                expected.Fixture
             );
             using var client = CreateClient(server);
             using var timeout = new CancellationTokenSource(ContractServer.Timeout);
@@ -88,13 +79,13 @@ namespace ProjectV.SteamService.Tests
             using var scope = new AssertionScope();
             game!.ThingId.Should().Be(gameId);
             game.Title.Should().Be("Synthetic Game Alpha");
-            game.RequiredAge.Should().Be(requiredAge);
+            game.RequiredAge.Should().Be(expected.RequiredAge);
             game.PosterPath.Should().Be("https://example.test/header.jpg");
             game.GenreIds.Should().Equal(1, 2);
-            game.Price.Should().Be(finalPrice);
+            game.Price.Should().Be(expected.FinalPrice);
             // Steam uses the vote fields for discount percent and original price.
-            game.VoteCount.Should().Be(discountPercent);
-            game.VoteAverage.Should().Be(initialPrice);
+            game.VoteCount.Should().Be(expected.DiscountPercent);
+            game.VoteAverage.Should().Be(expected.InitialPrice);
         }
 
         [Fact]
