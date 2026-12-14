@@ -171,7 +171,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios
                 ServiceApiUrl = "api/v1/update",
                 Bot = new BotOptions
                 {
-                    Token = "123456:" + new string('a', 35),
+                    Token = StubTelegramApi.BotToken,
                     NewLineSeparator = "\n",
                     Webhook = new BotWebhookOptions { DropPendingUpdatesOnDelete = true },
                     Polling = new BotPollingOptions

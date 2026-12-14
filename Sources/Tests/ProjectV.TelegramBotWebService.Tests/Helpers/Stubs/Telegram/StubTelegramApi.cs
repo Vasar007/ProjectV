@@ -12,6 +12,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
     internal sealed class StubTelegramApi : HttpMessageHandler, IHttpClientFactory
     {
         public const int MessageDate = 1700000000;
+        public static string BotToken { get; } = "123456:" + new string('a', 35);
 
         private readonly object[] _updates;
         private readonly TaskCompletionSource<CancellationToken> _nextPoll =
