@@ -10,7 +10,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Infrastructure
 
         public PostgresFixture()
         {
-            _database = new PostgreSqlBuilder("postgres:16-alpine").Build();
+            _database = new PostgreSqlBuilder("postgres:19.0-alpine").Build();
         }
 
         public async Task InitializeAsync()
