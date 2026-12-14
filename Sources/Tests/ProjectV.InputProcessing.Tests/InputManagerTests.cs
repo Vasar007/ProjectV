@@ -84,10 +84,10 @@ namespace ProjectV.InputProcessing.Tests
             // Arrange.
             const string storageName = "films";
             const string repeatedTitle = "Dune";
-            const string otherTitle = "Solaris";
+            const string shortestAcceptedTitle = "Her";
             const string secondInputTitle = "Arrival";
             var manager = CreateManagerWithAllArguments(DefaultStorageName);
-            var first = CreateInput(repeatedTitle, repeatedTitle, otherTitle);
+            var first = CreateInput(repeatedTitle, repeatedTitle, shortestAcceptedTitle);
             var second = CreateInput(secondInputTitle);
             var removed = CreateInput("Blade Runner");
             manager.Add(first);
@@ -105,7 +105,7 @@ namespace ProjectV.InputProcessing.Tests
 
             // Assert.
             using var scope = new AssertionScope();
-            received.Should().BeEquivalentTo(new[] { repeatedTitle, otherTitle, secondInputTitle });
+            received.Should().BeEquivalentTo(new[] { repeatedTitle, shortestAcceptedTitle, secondInputTitle });
             first.StorageName.Should().Be(storageName);
             second.StorageName.Should().Be(storageName);
             removed.StorageName.Should().BeEmpty();
