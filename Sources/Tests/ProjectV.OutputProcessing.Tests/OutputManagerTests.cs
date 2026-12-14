@@ -35,7 +35,7 @@ namespace ProjectV.OutputProcessing.Tests
             // Arrange.
             Action create = () => CreateManagerWithAllArguments(name);
 
-            // Act. / Assert.
+            // Act & Assert.
             create.Should().ThrowExactly<ArgumentException>().WithParameterName("defaultStorageName");
         }
 
@@ -48,7 +48,7 @@ namespace ProjectV.OutputProcessing.Tests
                 () => CreateManagerWithAllArguments(defaultStorageName: null!),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach (Action act in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("defaultStorageName");
@@ -70,7 +70,7 @@ namespace ProjectV.OutputProcessing.Tests
                 () => manager.Remove(item: null!),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach (Action act in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("item");
@@ -81,14 +81,19 @@ namespace ProjectV.OutputProcessing.Tests
 
         #region SaveResults Tests
 
-        [Fact]
-        public async Task SaveResults_GroupsByRatingIdAndSortsEachGroupByDescendingScore()
+        [Theory]
+        [InlineData(StorageName)]
+        [InlineData("")]
+        [InlineData("  ")]
+        public async Task SaveResults_WithOrWithoutAFlowName_SendsSortedGroupsToTheRequestedDestination(
+            string flowStorageName
+        )
         {
             // Arrange.
             var manager = CreateManagerWithAllArguments(DefaultStorageName);
             var destination = new OutputTransmitter();
             manager.Add(destination);
-            var flow = manager.CreateFlow(StorageName);
+            var flow = manager.CreateFlow(flowStorageName);
             var otherId = Guid.Parse("115eb5d4-c041-47d8-a583-9aeb1b820c61");
             var ratings = new[]
             {
