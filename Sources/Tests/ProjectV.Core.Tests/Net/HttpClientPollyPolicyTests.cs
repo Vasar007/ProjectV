@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.DependencyInjection;
 using ProjectV.Core.Tests.Helpers.Stubs.Http;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Net
@@ -27,16 +28,16 @@ namespace ProjectV.Core.Tests.Net
         {
             // Arrange.
             var services = new ServiceCollection();
-            var actions = new List<(Action Act, string Parameter)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => ServiceCollectionExtensions.AddHttpClientWithOptions(null!, CreateOptions(0)), "services"),
-                (() => services.AddHttpClientWithOptions(null!), "options"),
+                new(() => ServiceCollectionExtensions.AddHttpClientWithOptions(null!, CreateOptions(0)), "services"),
+                new(() => services.AddHttpClientWithOptions(null!), "options"),
             };
 
             // Act & Assert.
-            foreach (var (act, parameter) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(parameter);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

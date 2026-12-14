@@ -5,6 +5,7 @@ using ProjectV.Appraisers.Appraisals;
 using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Appraisers.Tests
@@ -31,15 +32,15 @@ namespace ProjectV.Appraisers.Tests
             // Arrange.
             var appraisal = new BasicAppraisalNormalized();
 
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => appraisal.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
+                new(() => appraisal.PrepareCalculation(rawDataContainer: null!), "rawDataContainer"),
             };
 
-            // Act. / Assert.
-            foreach ((Action act, string paramName) in actions)
+            // Act & Assert.
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
@@ -146,15 +147,15 @@ namespace ProjectV.Appraisers.Tests
             var data = CreateVoteData(CreateItem(MinVotes, MinAverage), CreateItem(MaxVotes, MaxAverage));
             appraisal.PrepareCalculation(data);
 
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => appraisal.CalculateRating(entity: null!), "entity"),
+                new(() => appraisal.CalculateRating(entity: null!), "entity"),
             };
 
-            // Act. / Assert.
-            foreach ((Action act, string paramName) in actions)
+            // Act & Assert.
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

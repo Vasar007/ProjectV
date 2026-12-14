@@ -9,6 +9,7 @@ using ProjectV.Core.Tests.Helpers.Stubs.Crawlers;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Core.Tests
@@ -48,18 +49,18 @@ namespace ProjectV.Core.Tests
             using var crawlers = CreateCrawlersManager();
             var appraisers = CreateAppraisersManager();
             var output = CreateOutputManager();
-            var cases = new List<(Action Act, string Parameter)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => CreateShell(null!, crawlers, appraisers, output), "inputManager"),
-                (() => CreateShell(input, null!, appraisers, output), "crawlersManager"),
-                (() => CreateShell(input, crawlers, null!, output), "appraisersManager"),
-                (() => CreateShell(input, crawlers, appraisers, null!), "outputManager"),
+                new(() => CreateShell(null!, crawlers, appraisers, output), "inputManager"),
+                new(() => CreateShell(input, null!, appraisers, output), "crawlersManager"),
+                new(() => CreateShell(input, crawlers, null!, output), "appraisersManager"),
+                new(() => CreateShell(input, crawlers, appraisers, null!), "outputManager"),
             };
 
             // Act & Assert.
-            foreach (var (act, parameter) in cases)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(parameter);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 

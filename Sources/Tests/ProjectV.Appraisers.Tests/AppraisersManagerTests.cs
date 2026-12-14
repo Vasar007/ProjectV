@@ -11,6 +11,7 @@ using ProjectV.Appraisers.Tests.Helpers.Stubs.Appraisals;
 using ProjectV.DataPipeline;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests;
 using Xunit;
 
 namespace ProjectV.Appraisers.Tests
@@ -32,15 +33,15 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var manager = new AppraisersManager(outputResults: false);
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => manager.Add(item: null!), "item"),
+                new(() => manager.Add(item: null!), "item"),
             };
 
             // Act & Assert.
-            foreach ((Action act, string paramName) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
@@ -91,15 +92,15 @@ namespace ProjectV.Appraisers.Tests
         {
             // Arrange.
             var manager = new AppraisersManager(outputResults: false);
-            var actions = new List<(Action act, string paramName)>
+            var cases = new List<NullArgumentCase>
             {
-                (() => manager.Remove(item: null!), "item"),
+                new(() => manager.Remove(item: null!), "item"),
             };
 
             // Act & Assert.
-            foreach ((Action act, string paramName) in actions)
+            foreach (var testCase in cases)
             {
-                act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(paramName);
+                testCase.Act.Should().ThrowExactly<ArgumentNullException>().WithParameterName(testCase.ParameterName);
             }
         }
 
