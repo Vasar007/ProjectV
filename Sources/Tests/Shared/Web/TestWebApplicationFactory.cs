@@ -8,9 +8,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace ProjectV.Tests
+namespace ProjectV.Tests.Web
 {
-    internal sealed class TestWebApplicationFactory<TStartup> : WebApplicationFactory<TStartup>
+    internal class TestWebApplicationFactory<TStartup> : WebApplicationFactory<TStartup>
         where TStartup : class
     {
         public Dictionary<string, string?> Settings { get; } = new()

@@ -9,7 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\TestWebApplicationFactory.cs" Link="Shared\TestWebApplicationFactory.cs" />
+    <Compile Include="..\Shared\Web\*.cs" Link="Shared\Web\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

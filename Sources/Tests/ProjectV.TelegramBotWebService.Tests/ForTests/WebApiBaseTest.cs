@@ -1,0 +1,30 @@
+﻿using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram;
+using ProjectV.TelegramBotWebService.v1.Domain;
+using ProjectV.Tests.Web;
+
+namespace ProjectV.TelegramBotWebService.Tests.ForTests
+{
+    public abstract class WebApiBaseTest : WebApplicationTestBase<Startup>
+    {
+        private protected StubUpdateService UpdateService { get; } = new();
+
+        protected WebApiBaseTest()
+        {
+        }
+
+        protected override WebApplicationFactory<Startup> CreateFactory()
+        {
+            return new TelegramWebApplicationFactory
+            {
+                ConfigureServices = services =>
+                {
+                    services.RemoveAll<IUpdateService>();
+                    services.AddSingleton<IUpdateService>(UpdateService);
+                }
+            };
+        }
+    }
+}
