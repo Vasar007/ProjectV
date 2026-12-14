@@ -11,6 +11,11 @@ namespace ProjectV.Common.Tests
     [Trait("Category", "Unit")]
     public sealed class ModelSerializationTests
     {
+        private const int ThingId = 42;
+        private const string Title = "Arrival \"Ω\"";
+        private const int VoteCount = 100;
+        private const double VoteAverage = 8.125;
+
         public ModelSerializationTests()
         {
         }
@@ -18,15 +23,18 @@ namespace ProjectV.Common.Tests
         #region BasicInfo Tests
 
         [Theory]
-        [InlineData(Formatting.None)]
-        [InlineData(Formatting.Indented)]
-        public void BasicInfo_RoundTrip_PreservesTheFieldsAndJsonNames(Formatting formatting)
+        [InlineData(Formatting.None, ThingId, Title, VoteCount, VoteAverage)]
+        [InlineData(Formatting.Indented, ThingId, Title, VoteCount, VoteAverage)]
+        [InlineData(Formatting.Indented, 0, "", 0, 0.0)]
+        public void BasicInfo_RoundTrip_PreservesTheFieldsAndJsonNames(
+            Formatting formatting,
+            int thingId,
+            string title,
+            int voteCount,
+            double voteAverage
+        )
         {
             // Arrange.
-            const int thingId = 42;
-            const string title = "Arrival \"Ω\"";
-            const int voteCount = 100;
-            const double voteAverage = 8.125;
             var item = CreateItem(thingId, title, voteCount, voteAverage);
             var settings = formatting == Formatting.Indented
                 ? JsonHelper.DefaultSerializerSettings
@@ -42,10 +50,10 @@ namespace ProjectV.Common.Tests
             using var scope = new AssertionScope();
             json.Contains('\n').Should().Be(formatting == Formatting.Indented);
             fields.Value<string>("Kind").Should().Be("BasicInfo");
-            fields.Value<int>("ThingId").Should().Be(thingId);
+            fields.Value<int?>("ThingId").Should().Be(thingId);
             fields.Value<string>("Title").Should().Be(title);
-            fields.Value<int>("VoteCount").Should().Be(voteCount);
-            fields.Value<double>("VoteAverage").Should().Be(voteAverage);
+            fields.Value<int?>("VoteCount").Should().Be(voteCount);
+            fields.Value<double?>("VoteAverage").Should().Be(voteAverage);
             restored!.ThingId.Should().Be(thingId);
             restored.Title.Should().Be(title);
             restored.VoteCount.Should().Be(voteCount);
