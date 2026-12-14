@@ -10,9 +10,7 @@ using Riok.Mapperly.Abstractions;
 namespace ProjectV.DataAccessLayer
 {
     /// <summary>
-    /// Compile-time source-generated mapper (Riok.Mapperly) for the data-access layer.
-    /// Replaces the AutoMapper <c>DataAccessLayerMapperProfile</c> that was removed in Plan 01-12.
-    /// All mapping methods are generated at compile time — zero runtime reflection.
+    /// Maps jobs, users and refresh tokens between database records and domain models.
     /// </summary>
     [Mapper]
     public sealed partial class DataAccessLayerMapper
