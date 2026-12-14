@@ -30,22 +30,15 @@ You can install all dependencies using NuGet package manager.
 
 ## Test coverage
 
-Use the [test map][tests] to find the tests for each path and the gaps.
+Use the [test map][tests] to find coverage by area and the main gaps.
+The [scenario guide][scenarios] shows how to run authentication and
+Telegram tests locally.
 
-Open a [Build run][build] to see the coverage summary.
-Download the `coverage-report` artifact and extract it.
-Open `index.html` for line details.
-
-The Linux job collects coverage from the Unit, Integration and Contract stages.
-The Unit stage also runs C# tests without a category.
-The F# tests run once in a separate Linux step.
-The Windows job runs all tests that do not require Docker.
-The report has no minimum coverage requirement.
-
-See the [scenario tests](Docs/Testing/Scenarios/projectv-scenario-tests-overview.md)
-to run the login, webhook and polling cases locally.
+Open a [Build run][build] for the coverage summary. For line details,
+download the `coverage-report` artifact, extract it and open `index.html`.
 
 [build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
+[scenarios]: Docs/Testing/Scenarios/projectv-scenario-tests-overview.md
 [tests]: Docs/Testing/Coverage/test-coverage.md
 
 ## Set up project guide
