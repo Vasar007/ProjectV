@@ -40,6 +40,9 @@ The F# tests run once in a separate Linux step.
 The Windows job runs all tests that do not require Docker.
 The report has no minimum coverage requirement.
 
+See the [scenario tests](Docs/Testing/Scenarios/projectv-scenario-tests-overview.md)
+to run the login, webhook and polling cases locally.
+
 [build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
 
 ## Set up project guide
