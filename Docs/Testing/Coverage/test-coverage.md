@@ -64,8 +64,9 @@ They do not run jobs or exercise the error paths in [Shell.Run].
 | [DataflowPipeline] | `Execute` waits for delivery to both destinations.    |
 | [OutputManager]    | Each group lists the highest score first.             |
 
-The input test uses [InputTransmitter]. It removes repeated titles
-within each source before the titles reach `InputtersFlow`.
+The input test requires the three-character title `Her` in the output.
+[InputTransmitter] removes repeated titles within each source before
+the titles reach `InputtersFlow`.
 This test cannot show that the flow completes after it rejects a title.
 [Issue 344] describes that risk.
 
@@ -75,6 +76,15 @@ The output tests also require every destination to accept the batch.
 The crawler tests do not exercise a failure in a child crawler.
 
 ## Infrastructure
+
+### Application logging
+
+The [shared test setup] gives ordinary tests an empty logging configuration.
+The [NLog integration test] loads `NLog.config` from the build output
+in a separate logger factory. The rule must send Debug messages to the
+file target and exclude Trace messages.
+The test renders two lines as one in memory. It does not write to the
+application log or test concurrent file access.
 
 ### Database
 
@@ -124,6 +134,8 @@ A wrong password must yield no tokens. The polling tests use a local
 Telegram substitute and require shutdown to cancel the next poll.
 The suite does not exercise token renewal or submit a job through
 [ProcessingController].
+See the [scenario guide] for request examples and commands to run
+the controller tests and scenarios separately.
 
 ## Build and report
 
@@ -172,6 +184,7 @@ No minimum percentage applies.
 [local commands]: ../../../AGENTS.md#build--test
 [Login]: ../../../Sources/Tests/ProjectV.CommunicationWebService.Tests/Scenarios/Authentication/JwtAuthenticationTests.cs
 [Login client]: ../../../Sources/Tests/ProjectV.Core.Tests/Net/CommunicationServiceClientTests.cs
+[NLog integration test]: ../../../Sources/Tests/ProjectV.Core.Tests/Logging/NLogConfigurationTests.cs
 [Normalization]: ../../../Sources/Tests/ProjectV.Appraisers.Tests/BasicAppraisalNormalizedTests.cs
 [OMDb]: ../../../Sources/Tests/ProjectV.OmdbService.Tests/OmdbContractTests.cs
 [OutputManager]: ../../../Sources/Tests/ProjectV.OutputProcessing.Tests/OutputManagerTests.cs
@@ -182,8 +195,10 @@ No minimum percentage applies.
 [Record tests]: ../../../Sources/Tests/ProjectV.DataAccessLayer.Tests/UserRecordTests.cs
 [Refresh tokens]: ../../../Sources/Tests/ProjectV.DataAccessLayer.Tests/Integration/Tokens/DatabaseRefreshTokenInfoServiceTests.cs
 [Requests]: ../../../Sources/Tests/ProjectV.CommunicationWebService.Tests/Controllers/RequestsControllerTests.cs
+[scenario guide]: ../Scenarios/projectv-scenario-tests-overview.md
 [Schema]: ../../../Sources/Tests/ProjectV.DataAccessLayer.Tests/Integration/Schema/PostgresSchemaTests.cs
 [server]: ../../../Sources/Tests/Fixtures/ContractServer.cs
+[shared test setup]: ../../../Sources/Tests/Shared/TestLogging.cs
 [Shell]: ../../../Sources/Tests/ProjectV.Core.Tests/ShellTests.cs
 [Shell.Run]: ../../../Sources/Libraries/ProjectV.Core/Shell.cs
 [Sign-up]: ../../../Sources/Tests/ProjectV.CommunicationWebService.Tests/Controllers/UsersControllerTests.cs
