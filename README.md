@@ -30,6 +30,8 @@ You can install all dependencies using NuGet package manager.
 
 ## Test coverage
 
+Use the [test map][tests] to find the tests for each path and the gaps.
+
 Open a [Build run][build] to see the coverage summary.
 Download the `coverage-report` artifact and extract it.
 Open `index.html` for line details.
@@ -41,6 +43,7 @@ The Windows job runs all tests that do not require Docker.
 The report has no minimum coverage requirement.
 
 [build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
+[tests]: Docs/Testing/Coverage/test-coverage.md
 
 ## Set up project guide
 
