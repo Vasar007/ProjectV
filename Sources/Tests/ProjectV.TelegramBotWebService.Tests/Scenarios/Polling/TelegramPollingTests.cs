@@ -22,7 +22,7 @@ using ProjectV.TelegramBotWebService.v1.Domain.Users.Cache;
 using Telegram.Bot.Types.Enums;
 using Xunit;
 
-namespace ProjectV.TelegramBotWebService.Tests.Scenarios
+namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Polling
 {
     [Trait("Category", "Integration")]
     public sealed class TelegramPollingTests

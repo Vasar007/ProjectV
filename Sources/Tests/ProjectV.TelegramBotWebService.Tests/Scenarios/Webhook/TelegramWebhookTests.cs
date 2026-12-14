@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.ForTests;
 using ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure;
 using Xunit;
@@ -13,6 +14,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
     public sealed class TelegramWebhookTests : ScenarioBaseTest
     {
         public TelegramWebhookTests()
+            : base(TelegramBotWebServiceWorkingMode.WebhookViaServiceSetup, [])
         {
         }
 
@@ -21,7 +23,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         {
             // Arrange.
             const long chatId = 87412;
-            using var content = CreateStartCommand(chatId);
+            using var content = JsonContent.Create(CreateStartCommand(chatId));
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.UpdatePath, content);
@@ -49,23 +51,5 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             TelegramApi.Calls.Should().BeEmpty();
         }
-
-        #region Helper Methods
-
-        private static JsonContent CreateStartCommand(long chatId)
-        {
-            return JsonContent.Create(new
-            {
-                update_id = 1,
-                message = new
-                {
-                    message_id = 12,
-                    chat = new { id = chatId, type = "private" },
-                    text = "/start"
-                }
-            });
-        }
-
-        #endregion
     }
 }

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram;
 using ProjectV.TelegramBotWebService.v1.Domain;
 using ProjectV.Tests.Web;
@@ -17,7 +18,7 @@ namespace ProjectV.TelegramBotWebService.Tests.ForTests
 
         protected override WebApplicationFactory<Startup> CreateFactory()
         {
-            return new TelegramWebApplicationFactory
+            return new TelegramWebApplicationFactory(TelegramBotWebServiceWorkingMode.WebhookViaServiceSetup)
             {
                 ConfigureServices = services =>
                 {

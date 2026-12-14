@@ -8,10 +8,9 @@ namespace ProjectV.TelegramBotWebService.Tests.ForTests
     {
         public const string UpdatePath = "/api/v1/Update";
 
-        public TelegramWebApplicationFactory()
+        public TelegramWebApplicationFactory(TelegramBotWebServiceWorkingMode workingMode)
         {
-            Settings["TelegramBotWebServiceOptions:WorkingMode"] =
-                nameof(TelegramBotWebServiceWorkingMode.WebhookViaServiceSetup);
+            Settings["TelegramBotWebServiceOptions:WorkingMode"] = workingMode.ToString();
             Settings["TelegramBotWebServiceOptions:Bot:Token"] = StubTelegramApi.BotToken;
             Settings["TelegramBotWebServiceOptions:Bot:Webhook:UseBotTokenInUrl"] = "false";
         }

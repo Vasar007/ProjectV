@@ -17,7 +17,7 @@ accepting a Telegram update and sending a reply are separate outcomes.
 The authentication scenarios cover access to protected resources.
 They do not cover token renewal. The webhook scenarios follow incoming
 requests through to the outgoing reply. The polling scenarios cover
-message handling, chat isolation and shutdown.
+startup, message handling, chat isolation and shutdown.
 
 ## Run the tests
 
@@ -44,5 +44,5 @@ dotnet test Sources/ProjectV.sln -c Release --no-build \
 [Login and token use]: ../../../Sources/Tests/ProjectV.CommunicationWebService.Tests/Scenarios/Authentication
 [Incoming updates]: ../../../Sources/Tests/ProjectV.TelegramBotWebService.Tests/Controllers
 [Webhooks]: ../../../Sources/Tests/ProjectV.TelegramBotWebService.Tests/Scenarios/Webhook
-[polling]: ../../../Sources/Tests/ProjectV.TelegramBotWebService.Tests/Scenarios/TelegramPollingTests.cs
+[polling]: ../../../Sources/Tests/ProjectV.TelegramBotWebService.Tests/Scenarios/Polling
 [build the solution]: ../../../AGENTS.md#build--test
