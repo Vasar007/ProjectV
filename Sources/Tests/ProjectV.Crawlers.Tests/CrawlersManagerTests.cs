@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Threading.Tasks.Dataflow;
+using Acolyte.Exceptions;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.Crawlers.Tests.Helpers.Stubs.Crawlers;
@@ -35,7 +36,7 @@ namespace ProjectV.Crawlers.Tests
                 () => manager.Remove(item: null!),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach (Action act in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("item");
@@ -100,6 +101,38 @@ namespace ProjectV.Crawlers.Tests
             first.OutputResults.Should().Be(outputResults);
             last.OutputResults.Should().Be(outputResults);
             removed.OutputResults.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task CreateFlow_CrawlerThrowsBeforeEnumeration_ReportsTheOriginalException()
+        {
+            // Arrange.
+            var failure = new InvalidOperationException("The crawler cannot start the search.");
+            using var manager = new CrawlersManager(outputResults: false);
+            manager.Add(new StubFailingCrawler(failure, failDuringEnumeration: false));
+            var flow = manager.CreateFlow();
+            var process = () => flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
+
+            // Act & Assert.
+            var error = await process.Should().ThrowExactlyAsync<AggregateException>();
+            error.Which.Flatten().InnerExceptions.Should().Contain(cause => ReferenceEquals(cause, failure));
+        }
+
+        [Fact]
+        public async Task CreateFlow_CrawlerFailsDuringEnumeration_PreservesTheCauseOfTheFailedTask()
+        {
+            // Arrange.
+            var failure = new InvalidOperationException("The crawler cannot read the first result.");
+            using var manager = new CrawlersManager(outputResults: false);
+            manager.Add(new StubFailingCrawler(failure, failDuringEnumeration: true));
+            var flow = manager.CreateFlow();
+            var process = () => flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
+
+            // Act & Assert.
+            var error = await process.Should().ThrowExactlyAsync<AggregateException>();
+            error.Which.Flatten().InnerExceptions.Should().Contain(
+                cause => cause is TaskFaultedException && ReferenceEquals(cause.InnerException, failure)
+            );
         }
 
         #endregion
