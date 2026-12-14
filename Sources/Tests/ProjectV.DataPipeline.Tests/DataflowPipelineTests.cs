@@ -25,6 +25,8 @@ namespace ProjectV.DataPipeline.Tests
 
         private readonly BasicInfo _firstMatch;
         private readonly BasicInfo _secondMatch;
+        private readonly ConcurrentBag<string> _searchQueries = new();
+        private readonly ConcurrentBag<BasicInfo> _ratedMatches = new();
 
         public DataflowPipelineTests()
         {
@@ -70,6 +72,8 @@ namespace ProjectV.DataPipeline.Tests
 
             // Assert.
             using var scope = new AssertionScope();
+            _searchQueries.Should().Equal(FirstTitle);
+            _ratedMatches.Should().BeEquivalentTo(new[] { _firstMatch, _secondMatch });
             AssertRatings(first, nameof(first));
             AssertRatings(second, nameof(second));
             AssertRatings(pipeline.OutputtersFlow.Results, nameof(OutputtersFlow.Results));
@@ -79,13 +83,17 @@ namespace ProjectV.DataPipeline.Tests
         public async Task Execute_CompletesWithoutPublishingARatingWhenTheCrawlerFindsNothing()
         {
             // Arrange.
+            const string unknownTitle = "Unknown";
             var received = new ConcurrentBag<RatingDataContainer>();
             var pipeline = CreatePipeline([received.Add]);
 
             // Act.
-            await pipeline.Execute("Unknown").WaitAsync(Timeout);
+            await pipeline.Execute(unknownTitle).WaitAsync(Timeout);
 
             // Assert.
+            using var scope = new AssertionScope();
+            _searchQueries.Should().Equal(unknownTitle);
+            _ratedMatches.Should().BeEmpty();
             received.Should().BeEmpty();
             pipeline.OutputtersFlow.Results.Should().BeEmpty();
         }
@@ -116,6 +124,7 @@ namespace ProjectV.DataPipeline.Tests
 
         private async IAsyncEnumerable<BasicInfo> Search(string name)
         {
+            _searchQueries.Add(name);
             if (name == FirstTitle)
             {
                 yield return _firstMatch;
@@ -124,8 +133,9 @@ namespace ProjectV.DataPipeline.Tests
             }
         }
 
-        private static RatingDataContainer Rate(BasicInfo item)
+        private RatingDataContainer Rate(BasicInfo item)
         {
+            _ratedMatches.Add(item);
             return item.Title == FirstTitle
                 ? new RatingDataContainer(item, FirstScore, FirstRatingId)
                 : new RatingDataContainer(item, SecondScore, SecondRatingId);
