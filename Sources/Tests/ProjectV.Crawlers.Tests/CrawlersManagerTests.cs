@@ -44,6 +44,24 @@ namespace ProjectV.Crawlers.Tests
         }
 
         [Fact]
+        public void Remove_RegisteredCrawler_ReturnsTrueOnlyOnTheFirstCall()
+        {
+            // Arrange.
+            using var manager = new CrawlersManager(outputResults: false);
+            using var crawler = CreateCrawler(id: 1);
+            manager.Add(crawler);
+
+            // Act.
+            bool removed = manager.Remove(crawler);
+            bool removedAgain = manager.Remove(crawler);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            removed.Should().BeTrue();
+            removedAgain.Should().BeFalse();
+        }
+
+        [Fact]
         public void Dispose_ReleasesOnlyRegisteredCrawlersAndOnlyOnce()
         {
             // Arrange.

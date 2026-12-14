@@ -32,7 +32,7 @@ namespace ProjectV.InputProcessing.Tests
             // Arrange.
             Action create = () => CreateManagerWithAllArguments(name);
 
-            // Act. / Assert.
+            // Act & Assert.
             create.Should().ThrowExactly<ArgumentException>().WithParameterName("defaultStorageName");
         }
 
@@ -45,7 +45,7 @@ namespace ProjectV.InputProcessing.Tests
                 () => CreateManagerWithAllArguments(defaultStorageName: null!),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach (Action act in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("defaultStorageName");
@@ -67,11 +67,29 @@ namespace ProjectV.InputProcessing.Tests
                 () => manager.Remove(item: null!),
             };
 
-            // Act. / Assert.
+            // Act & Assert.
             foreach (Action act in actions)
             {
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("item");
             }
+        }
+
+        [Fact]
+        public void Remove_RegisteredInput_ReturnsTrueOnlyOnTheFirstCall()
+        {
+            // Arrange.
+            var manager = CreateManagerWithAllArguments(DefaultStorageName);
+            var input = CreateInput([]);
+            manager.Add(input);
+
+            // Act.
+            bool removed = manager.Remove(input);
+            bool removedAgain = manager.Remove(input);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            removed.Should().BeTrue();
+            removedAgain.Should().BeFalse();
         }
 
         #endregion
@@ -87,9 +105,9 @@ namespace ProjectV.InputProcessing.Tests
             const string shortestAcceptedTitle = "Her";
             const string secondInputTitle = "Arrival";
             var manager = CreateManagerWithAllArguments(DefaultStorageName);
-            var first = CreateInput(repeatedTitle, repeatedTitle, shortestAcceptedTitle);
-            var second = CreateInput(secondInputTitle);
-            var removed = CreateInput("Blade Runner");
+            var first = CreateInput([repeatedTitle, repeatedTitle, shortestAcceptedTitle]);
+            var second = CreateInput([secondInputTitle]);
+            var removed = CreateInput(["Blade Runner"]);
             manager.Add(first);
             manager.Add(second);
             manager.Add(removed);
@@ -120,7 +138,7 @@ namespace ProjectV.InputProcessing.Tests
             return new InputManager(defaultStorageName);
         }
 
-        private static InputTransmitter CreateInput(params string[] titles)
+        private static InputTransmitter CreateInput(string[] titles)
         {
             return new InputTransmitter(titles);
         }
