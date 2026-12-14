@@ -7,14 +7,14 @@ namespace ProjectV.CommonWebApi.Models.Extensions
 {
     public static class ModelStateDictionaryExtensions
     {
-        public static (bool isValid, string? error) ValidateModel(
+        public static ModelStateValidationResult ValidateModel(
             this ModelStateDictionary modelState)
         {
             modelState.ThrowIfNull(nameof(modelState));
 
             if (modelState.IsValid)
             {
-                return (isValid: true, error: null);
+                return new ModelStateValidationResult(IsValid: true, Error: null);
             }
 
             var errors = modelState.Values
@@ -23,7 +23,7 @@ namespace ProjectV.CommonWebApi.Models.Extensions
 
             string combinedError = $"{string.Join(",", errors)}";
 
-            return (isValid: false, error: combinedError);
+            return new ModelStateValidationResult(IsValid: false, Error: combinedError);
         }
     }
 }
