@@ -22,6 +22,22 @@ namespace ProjectV.Models.Tests.Data
         #region Equality Tests
 
         [Theory]
+        [InlineData(VoteAverage)]
+        [InlineData(double.NaN)]
+        public void Equals_SameInstance_CannotEnterTheSetTwice(double average)
+        {
+            // Arrange.
+            var item = CreateItem(ItemId, Title, VoteCount, average);
+            var seen = new HashSet<BasicInfo> { item };
+
+            // Act.
+            bool addedAgain = seen.Add(item);
+
+            // Assert.
+            addedAgain.Should().BeFalse();
+        }
+
+        [Theory]
         [InlineData(0.0)]
         [InlineData(0.0000009)]
         public void Equals_WithinVoteTolerance_MatchesTheSameDictionaryKey(double difference)
