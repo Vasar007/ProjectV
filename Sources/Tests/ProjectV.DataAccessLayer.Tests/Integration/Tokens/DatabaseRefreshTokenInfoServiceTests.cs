@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.DataAccessLayer.Services.Tokens;
@@ -16,6 +17,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
     public sealed class DatabaseRefreshTokenInfoServiceTests : DatabaseTestBase
     {
         private readonly DatabaseRefreshTokenInfoService _tokens;
+        private readonly DateTimeOffset _createdAt = DateTimeOffset.UtcNow;
 
         public DatabaseRefreshTokenInfoServiceTests(PostgresFixture fixture)
             : base(fixture)
@@ -27,7 +29,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
         public async Task AddAsync_PersistsTheOwnerAndExpiry()
         {
             // Arrange.
-            var token = CreateToken();
+            var token = CreateToken(TimeSpan.FromHours(37));
 
             // Act.
             int written = await _tokens.AddAsync(token);
@@ -43,8 +45,8 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
         public async Task FindByUserIdAsync_MultipleOwners_ReturnsEachOwnersToken()
         {
             // Arrange.
-            var first = CreateToken();
-            var second = CreateToken();
+            var first = CreateToken(TimeSpan.FromDays(7));
+            var second = CreateToken(TimeSpan.FromDays(14));
             await _tokens.AddAsync(first);
             await _tokens.AddAsync(second);
             Context.ChangeTracker.Clear();
@@ -62,7 +64,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
         public async Task FindByUserIdAsync_UnknownOwner_ReturnsNull()
         {
             // Arrange.
-            await _tokens.AddAsync(CreateToken());
+            await _tokens.AddAsync(CreateToken(TimeSpan.FromDays(1)));
             Context.ChangeTracker.Clear();
 
             // Act.
@@ -74,9 +76,9 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
 
         #region Helper Methods
 
-        private static RefreshTokenInfo CreateToken()
+        private RefreshTokenInfo CreateToken(TimeSpan lifetime)
         {
-            return RecordGenerator.Instance.CreateToken(UserId.Create());
+            return RecordGenerator.Instance.CreateToken(UserId.Create(), _createdAt, lifetime);
         }
 
         private static void AssertToken(RefreshTokenInfo? actual, RefreshTokenInfo expected)

@@ -22,24 +22,33 @@ namespace ProjectV.DataAccessLayer.Tests.Helpers.Generators.Persistence
         public UserInfo CreateUser(string name)
         {
             return new UserInfo(
-                UserId.Create(), UserName.Wrap(name), Password.Wrap("user hash"), "user salt",
-                GetTimestamp(), active: true, refreshToken: null
+                UserId.Create(),
+                UserName.Wrap(name),
+                Password.Wrap("user hash"),
+                "user salt",
+                GetTimestamp(DateTimeOffset.UtcNow),
+                active: true,
+                refreshToken: null
             );
         }
 
-        public RefreshTokenInfo CreateToken(UserId owner)
+        public RefreshTokenInfo CreateToken(UserId owner, DateTimeOffset createdAt, TimeSpan lifetime)
         {
-            var created = GetTimestamp();
+            var created = GetTimestamp(createdAt);
             return new RefreshTokenInfo(
-                RefreshTokenId.Create(), owner, Password.Wrap("token hash"), "token salt",
-                created, created.AddDays(1)
+                RefreshTokenId.Create(),
+                owner,
+                Password.Wrap("token hash"),
+                "token salt",
+                created,
+                created.Add(lifetime)
             );
         }
 
-        private static DateTime GetTimestamp()
+        private static DateTime GetTimestamp(DateTimeOffset instant)
         {
             // PostgreSQL rounds timestamps to microseconds. Use whole seconds for exact comparisons.
-            return DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()).UtcDateTime;
+            return DateTimeOffset.FromUnixTimeSeconds(instant.ToUnixTimeSeconds()).UtcDateTime;
         }
     }
 }
