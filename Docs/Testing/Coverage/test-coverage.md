@@ -72,7 +72,10 @@ This test cannot show that the flow completes after it rejects a title.
 The pipeline uses real dataflow blocks and a local search function.
 A search with no matches must finish without a rating.
 The output tests also require every destination to accept the batch.
-The crawler tests do not exercise a failure in a child crawler.
+The crawler tests inspect the causes of an `AggregateException`.
+If the search fails before it returns a stream, the flow reports the
+original exception. If reading the first result fails, the flow preserves
+that exception as the cause of a `TaskFaultedException`.
 
 ## Infrastructure
 
