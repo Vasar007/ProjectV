@@ -36,16 +36,17 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> Login(LoginRequest loginRequest)
         {
-            (bool isValid, string? error) = ModelState.ValidateModel();
-            if (!isValid)
+            var validation = ModelState.ValidateModel();
+            if (!validation.IsValid)
             {
+                string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
                     error = "Missing login details";
 
                 return BadRequest(new TokenResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "L01"
+                    ErrorCode = "L01",
                 });
             }
 
@@ -66,16 +67,17 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> RefreshToken(RefreshTokenRequest refreshTokenRequest)
         {
-            (bool isValid, string? error) = ModelState.ValidateModel();
-            if (!isValid || !refreshTokenRequest.HasAnyUserInfo())
+            var validation = ModelState.ValidateModel();
+            if (!validation.IsValid || !refreshTokenRequest.HasAnyUserInfo())
             {
+                string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
                     error = "Missing refresh token details";
 
                 return BadRequest(new SignupResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "R01"
+                    ErrorCode = "R01",
                 });
             }
 
@@ -106,16 +108,17 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> Signup(SignupRequest signupRequest)
         {
-            (bool isValid, string? error) = ModelState.ValidateModel();
-            if (!isValid)
+            var validation = ModelState.ValidateModel();
+            if (!validation.IsValid)
             {
+                string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
                     error = "Missing sign up details";
 
                 return BadRequest(new SignupResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "S01"
+                    ErrorCode = "S01",
                 });
             }
 

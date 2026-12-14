@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System;
+using System.Net;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -32,6 +33,24 @@ namespace ProjectV.CommunicationWebService.Tests.Controllers
             using var scope = new AssertionScope();
             result!.Success.Should().BeFalse();
             result.ErrorCode.Should().Be("S02");
+        }
+
+        [Fact]
+        public async Task RefreshToken_EmptyUserIdAndNoName_ReturnsTheMissingDetailsError()
+        {
+            // Arrange.
+            const string token = "sample-refresh-token";
+
+            // Act.
+            using var response = await CommunicationApi.RefreshTokenAsync(Client, Guid.Empty, token);
+
+            // Assert.
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var result = await response.Content.ReadFromJsonAsync<SignupResponse>();
+            result.Should().NotBeNull();
+            using var scope = new AssertionScope();
+            result!.ErrorCode.Should().Be("R01");
+            result.ErrorMessage.Should().Be("Missing refresh token details");
         }
     }
 }

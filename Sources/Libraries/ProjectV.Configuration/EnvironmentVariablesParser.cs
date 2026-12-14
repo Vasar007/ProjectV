@@ -138,16 +138,18 @@ namespace ProjectV
 
             return keyValuePairsRaw
                 .Select(kv => ProcessKeyValuePair(kv))
-                .ToReadOnlyDictionary(kv => kv.key, kv => kv.value);
+                .ToReadOnlyDictionary(entry => entry.Key, entry => entry.Value);
         }
 
         /// <summary>
         /// Processes single key-value pair of string.
         /// </summary>
         /// <param name="rawKeyValuePair">String value of pair.</param>
-        /// <returns>Parsed key and value packed in a tuple.</returns>
+        /// <returns>
+        /// The parsed key and value.
+        /// </returns>
         /// <exception cref="ArgumentNullException">
-        /// <paramref name="paramName" /> is <c>null</c>.
+        /// <paramref name="rawKeyValuePair" /> is <c>null</c>.
         /// </exception>
         /// <exception cref="ArgumentException">
         /// <paramref name="rawKeyValuePair" /> presents empty string.
@@ -157,7 +159,7 @@ namespace ProjectV
         /// <paramref name="rawKeyValuePair" /> has empty value among keys. -or-
         /// <paramref name="rawKeyValuePair" /> has empty value among values.
         /// </exception>
-        private static (string key, string value) ProcessKeyValuePair(string rawKeyValuePair)
+        private static ParsedEntry ProcessKeyValuePair(string rawKeyValuePair)
         {
             rawKeyValuePair.ThrowIfNullOrEmpty(nameof(rawKeyValuePair));
 
@@ -180,7 +182,9 @@ namespace ProjectV
                 throw new InvalidOperationException($"Environment variable has empty value among values: '{value}'.");
             }
 
-            return (key, value);
+            return new ParsedEntry(key, value);
         }
+
+        private readonly record struct ParsedEntry(string Key, string Value);
     }
 }
