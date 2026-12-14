@@ -51,8 +51,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new SignupResponse
                 {
                     Success = false,
-                    ErrorMessage = "Sign up option is currently disabled",
-                    ErrorCode = "S02"
+                    ErrorMessage = ResponseErrorMessages.SignupDisabled,
+                    ErrorCode = ResponseErrorCodes.SignupDisabled,
                 };
             }
 
@@ -65,8 +65,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new SignupResponse
                 {
                     Success = false,
-                    ErrorMessage = "User already exists with the same user name",
-                    ErrorCode = "S03"
+                    ErrorMessage = ResponseErrorMessages.UserNameTaken,
+                    ErrorCode = ResponseErrorCodes.UserNameTaken,
                 };
             }
 
@@ -78,8 +78,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new SignupResponse
                 {
                     Success = false,
-                    ErrorMessage = "Password and confirm password do not match",
-                    ErrorCode = "S04"
+                    ErrorMessage = ResponseErrorMessages.PasswordMismatch,
+                    ErrorCode = ResponseErrorCodes.PasswordMismatch,
                 };
             }
 
@@ -88,8 +88,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new SignupResponse
                 {
                     Success = false,
-                    ErrorMessage = "Password is weak",
-                    ErrorCode = "S05"
+                    ErrorMessage = ResponseErrorMessages.WeakPassword,
+                    ErrorCode = ResponseErrorCodes.WeakPassword,
                 };
             }
 
@@ -111,8 +111,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
             return new SignupResponse
             {
                 Success = false,
-                ErrorMessage = "Unable to save the user",
-                ErrorCode = "S06"
+                ErrorMessage = ResponseErrorMessages.UserSaveFailed,
+                ErrorCode = ResponseErrorCodes.UserSaveFailed,
             };
         }
 
@@ -127,8 +127,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new TokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "User name not found",
-                    ErrorCode = "L02"
+                    ErrorMessage = ResponseErrorMessages.UserNameNotFound,
+                    ErrorCode = ResponseErrorCodes.UserNameNotFound,
                 };
             }
 
@@ -142,8 +142,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new TokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "Invalid password",
-                    ErrorCode = "L03"
+                    ErrorMessage = ResponseErrorMessages.InvalidPassword,
+                    ErrorCode = ResponseErrorCodes.InvalidPassword,
                 };
             }
 
@@ -153,8 +153,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
                 return new TokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "Failed to generate tokens",
-                    ErrorCode = "L04"
+                    ErrorMessage = ResponseErrorMessages.TokenGenerationFailed,
+                    ErrorCode = ResponseErrorCodes.TokenGenerationFailed,
                 };
             }
 
@@ -191,8 +191,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
             return new LogoutResponse
             {
                 Success = false,
-                ErrorMessage = "Unable to logout user",
-                ErrorCode = "L05"
+                ErrorMessage = ResponseErrorMessages.LogoutFailed,
+                ErrorCode = ResponseErrorCodes.LogoutFailed,
             };
         }
 

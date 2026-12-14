@@ -41,12 +41,12 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
             {
                 string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
-                    error = "Missing login details";
+                    error = ResponseErrorMessages.MissingLoginDetails;
 
                 return BadRequest(new TokenResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "L01",
+                    ErrorCode = ResponseErrorCodes.MissingLoginDetails,
                 });
             }
 
@@ -72,12 +72,12 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
             {
                 string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
-                    error = "Missing refresh token details";
+                    error = ResponseErrorMessages.MissingRefreshTokenDetails;
 
                 return BadRequest(new SignupResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "R01",
+                    ErrorCode = ResponseErrorCodes.MissingRefreshTokenDetails,
                 });
             }
 
@@ -113,12 +113,12 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
             {
                 string? error = validation.Error;
                 if (string.IsNullOrWhiteSpace(error))
-                    error = "Missing sign up details";
+                    error = ResponseErrorMessages.MissingSignupDetails;
 
                 return BadRequest(new SignupResponse
                 {
                     ErrorMessage = error,
-                    ErrorCode = "S01",
+                    ErrorCode = ResponseErrorCodes.MissingSignupDetails,
                 });
             }
 

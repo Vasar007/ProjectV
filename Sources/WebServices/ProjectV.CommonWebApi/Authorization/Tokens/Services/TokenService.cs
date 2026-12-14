@@ -106,8 +106,8 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Services
                 return new ValidateRefreshTokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "Invalid request or user is already logged out",
-                    ErrorCode = "R02"
+                    ErrorMessage = ResponseErrorMessages.RefreshTokenNotFound,
+                    ErrorCode = ResponseErrorCodes.RefreshTokenNotFound,
                 };
             }
 
@@ -122,8 +122,8 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Services
                 return new ValidateRefreshTokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "Invalid refresh token",
-                    ErrorCode = "R03"
+                    ErrorMessage = ResponseErrorMessages.InvalidRefreshToken,
+                    ErrorCode = ResponseErrorCodes.InvalidRefreshToken,
                 };
             }
 
@@ -132,8 +132,8 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Services
                 return new ValidateRefreshTokenResponse
                 {
                     Success = false,
-                    ErrorMessage = "Refresh token has expired",
-                    ErrorCode = "R04"
+                    ErrorMessage = ResponseErrorMessages.RefreshTokenExpired,
+                    ErrorCode = ResponseErrorCodes.RefreshTokenExpired,
                 };
             }
 

@@ -177,13 +177,13 @@ namespace ProjectV.Core.Services.Clients
             }
             else if (result.Ok is null)
             {
-                string message = "Cannot get authorization tokens: tokens are invalid.";
+                string message = ResponseErrorMessages.InvalidAuthorizationTokens;
                 _logger.Warn(message);
 
                 var error = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "T02",
+                    ErrorCode = ResponseErrorCodes.AuthorizationTokensUnavailable,
                     ErrorMessage = message
                 };
                 return Result.Error(error);
@@ -198,13 +198,13 @@ namespace ProjectV.Core.Services.Clients
             // TODO: add option to login for user and use user's access token.
             if (!_userServiceOptions.CanUseSystemUserToAuthenticate)
             {
-                string message = "Cannot get authorization tokens: system user cannot be used.";
+                string message = ResponseErrorMessages.SystemUserAuthenticationDisabled;
                 _logger.Warn(message);
 
                 var response = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "T01",
+                    ErrorCode = ResponseErrorCodes.SystemUserAuthenticationDisabled,
                     ErrorMessage = message
                 };
                 return Result.Error(response);
@@ -213,13 +213,13 @@ namespace ProjectV.Core.Services.Clients
             if (string.IsNullOrWhiteSpace(_userServiceOptions.SystemUserName) ||
                 string.IsNullOrWhiteSpace(_userServiceOptions.SystemUserPassword))
             {
-                string message = "Cannot get authorization tokens: no system user specified.";
+                string message = ResponseErrorMessages.MissingSystemUser;
                 _logger.Warn(message);
 
                 var response = new ErrorResponse
                 {
                     Success = false,
-                    ErrorCode = "T02",
+                    ErrorCode = ResponseErrorCodes.AuthorizationTokensUnavailable,
                     ErrorMessage = message
                 };
                 return Result.Error(response);
