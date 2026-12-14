@@ -28,6 +28,20 @@ Target .NET is 10.0 for all projects. Version of C# is 12.0, version of F# is 8.
 
 You can install all dependencies using NuGet package manager.
 
+## Test coverage
+
+Open a [Build run][build] to see the coverage summary.
+Download the `coverage-report` artifact and extract it.
+Open `index.html` for line details.
+
+The Linux job collects coverage from the Unit, Integration and Contract stages.
+The Unit stage also runs C# tests without a category.
+The F# tests run once in a separate Linux step.
+The Windows job runs all tests that do not require Docker.
+The report has no minimum coverage requirement.
+
+[build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
+
 ## Set up project guide
 
 You can read full instruction in project [Wiki](https://github.com/Vasar007/ProjectV/wiki/Set-up-project).
