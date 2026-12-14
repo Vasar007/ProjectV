@@ -2,6 +2,8 @@
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.Models.Data;
+using ProjectV.Models.Tests.TestCases;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.Models.Tests.Data
@@ -9,11 +11,9 @@ namespace ProjectV.Models.Tests.Data
     [Trait("Category", "Unit")]
     public sealed class BasicInfoEqualityTests
     {
-        private const int ItemId = 42;
-        private const string Title = "Arrival";
-        private const int VoteCount = 100;
-        private const double VoteAverage = 8.0;
-        private const double BoundaryBaseline = 0.0;
+        private const double SampleAverage = 8.0;
+
+        private static readonly BasicInfoFields Original = ChangedBasicInfoCases.Original;
 
         public BasicInfoEqualityTests()
         {
@@ -22,12 +22,12 @@ namespace ProjectV.Models.Tests.Data
         #region Equality Tests
 
         [Theory]
-        [InlineData(VoteAverage)]
+        [InlineData(SampleAverage)]
         [InlineData(double.NaN)]
         public void Equals_SameInstance_CannotEnterTheSetTwice(double average)
         {
             // Arrange.
-            var item = CreateItem(ItemId, Title, VoteCount, average);
+            var item = CreateItem(Original with { VoteAverage = average });
             var seen = new HashSet<BasicInfo> { item };
 
             // Act.
@@ -44,8 +44,8 @@ namespace ProjectV.Models.Tests.Data
         {
             // Arrange.
             const double expectedRating = 9.5;
-            var original = CreateItem(ItemId, Title, VoteCount, VoteAverage);
-            var copy = CreateItem(ItemId, Title, VoteCount, VoteAverage + difference);
+            var original = CreateItem(Original with { VoteAverage = SampleAverage });
+            var copy = CreateItem(Original with { VoteAverage = SampleAverage + difference });
             var ratings = new Dictionary<BasicInfo, double> { [original] = expectedRating };
 
             // Act.
@@ -59,27 +59,13 @@ namespace ProjectV.Models.Tests.Data
             (original != copy).Should().BeFalse();
         }
 
-        public static TheoryData<int, string, int, double> ChangedFields => new()
-        {
-            { ItemId + 1, Title, VoteCount, BoundaryBaseline },
-            { ItemId, Title.ToLowerInvariant(), VoteCount, BoundaryBaseline },
-            { ItemId, Title, VoteCount + 1, BoundaryBaseline },
-            { ItemId, Title, VoteCount, 0.000001 },
-        };
-
         [Theory]
-        [MemberData(nameof(ChangedFields))]
-        public void Equals_ChangedField_DistinguishesBothItems(
-            int id,
-            string title,
-            int votes,
-            double average
-        )
+        [ClassData(typeof(ChangedBasicInfoCases))]
+        public void Equals_ChangedField_DistinguishesBothItems(TestCase<BasicInfoFields> testCase)
         {
             // Arrange.
-            // A zero baseline avoids rounding the difference at the exact tolerance.
-            var original = CreateItem(ItemId, Title, VoteCount, BoundaryBaseline);
-            var changed = CreateItem(id, title, votes, average);
+            var original = CreateItem(Original);
+            var changed = CreateItem(testCase.Value);
 
             // Act.
             bool equal = original.Equals(changed);
@@ -96,7 +82,7 @@ namespace ProjectV.Models.Tests.Data
         public void Equals_NullItem_IsDifferent()
         {
             // Arrange.
-            var item = CreateItem(ItemId, Title, VoteCount, VoteAverage);
+            var item = CreateItem(Original with { VoteAverage = SampleAverage });
 
             // Act.
             bool equal = item.Equals(other: null);
@@ -112,9 +98,9 @@ namespace ProjectV.Models.Tests.Data
 
         #region Helper Methods
 
-        private static BasicInfo CreateItem(int id, string title, int votes, double average)
+        private static BasicInfo CreateItem(BasicInfoFields fields)
         {
-            return new BasicInfo(id, title, votes, average);
+            return new BasicInfo(fields.ItemId, fields.Title, fields.VoteCount, fields.VoteAverage);
         }
 
         #endregion

@@ -8,4 +8,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.DataAccessLayer\ProjectV.DataAccessLayer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

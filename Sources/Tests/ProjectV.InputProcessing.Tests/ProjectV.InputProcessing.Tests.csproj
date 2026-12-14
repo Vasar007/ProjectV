@@ -4,4 +4,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.InputProcessing\ProjectV.InputProcessing.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

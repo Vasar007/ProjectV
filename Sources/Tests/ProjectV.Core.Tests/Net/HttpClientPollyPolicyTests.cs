@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.DependencyInjection;
 using ProjectV.Core.Tests.Helpers.Stubs.Http;
+using ProjectV.Core.Tests.TestCases;
 using ProjectV.Tests;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Net
@@ -42,23 +44,14 @@ namespace ProjectV.Core.Tests.Net
         }
 
         [Theory]
-        [InlineData(0, 2, HttpStatusCode.ServiceUnavailable, 1)]
-        [InlineData(1, 2, HttpStatusCode.ServiceUnavailable, 2)]
-        [InlineData(2, 2, HttpStatusCode.OK, 3)]
-        [InlineData(4, 2, HttpStatusCode.OK, 3)]
-        [InlineData(2, 3, HttpStatusCode.ServiceUnavailable, 3)]
-        [InlineData(3, 3, HttpStatusCode.OK, 4)]
-        public async Task AddHttpClientWithOptions_StopsAtSuccessOrTheRetryLimit(
-            int retries,
-            int failuresBeforeSuccess,
-            HttpStatusCode expectedStatus,
-            int expectedAttempts
-        )
+        [ClassData(typeof(HttpRetryCases))]
+        public async Task AddHttpClientWithOptions_StopsAtSuccessOrTheRetryLimit(TestCase<HttpRetry> testCase)
         {
             // Arrange.
-            var options = CreateOptions(retries);
-            using var handler = CreateHandler(attempt =>
-                attempt <= failuresBeforeSuccess ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK
+            var sample = testCase.Value;
+            var options = CreateOptions(sample.Retries);
+            using var handler = CreateHandler(
+                attempt => attempt <= sample.Failures ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK
             );
             using var provider = CreateProvider(options, handler);
             using var client = CreateClient(provider, options);
@@ -68,8 +61,8 @@ namespace ProjectV.Core.Tests.Net
 
             // Assert.
             using var scope = new AssertionScope();
-            response.StatusCode.Should().Be(expectedStatus);
-            handler.Attempts.Should().Be(expectedAttempts);
+            response.StatusCode.Should().Be(sample.ExpectedStatus);
+            handler.Attempts.Should().Be(sample.ExpectedAttempts);
         }
 
         [Theory]

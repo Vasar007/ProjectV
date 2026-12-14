@@ -3,7 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using AwesomeAssertions;
+using ProjectV.InputProcessing.Tests.TestCases;
 using ProjectV.IO.Input.File;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.InputProcessing.Tests
@@ -11,10 +13,6 @@ namespace ProjectV.InputProcessing.Tests
     [Trait("Category", "Integration")]
     public sealed class CsvFileReaderTests
     {
-        private const string RepeatedTitle = "Dune";
-        private const string QuotedTitle = "Arrival, Part 1";
-        private const string WatchedTitle = "Moon";
-
         public CsvFileReaderTests()
         {
         }
@@ -22,15 +20,14 @@ namespace ProjectV.InputProcessing.Tests
         #region ReadThingNames Tests
 
         [Theory]
-        [InlineData(false, new[] { RepeatedTitle, QuotedTitle, WatchedTitle })]
-        [InlineData(true, new[] { RepeatedTitle, QuotedTitle })]
+        [ClassData(typeof(CsvTitleSelectionCases))]
         public void ReadThingNames_UsesNamedColumnsAndSkipsEmptyOrRepeatedTitles(
-            bool filterByStatus,
-            string[] expectedTitles
+            TestCase<CsvTitleSelection> testCase
         )
         {
             // Arrange.
-            var reader = CreateReader(filterByStatus);
+            var selection = testCase.Value;
+            var reader = CreateReader(selection.FilterByStatus);
             string path = CreateCsvFile();
             var previousCulture = CultureInfo.CurrentCulture;
 
@@ -42,7 +39,7 @@ namespace ProjectV.InputProcessing.Tests
                 string[] titles = reader.ReadThingNames(path).ToArray();
 
                 // Assert.
-                titles.Should().Equal(expectedTitles);
+                titles.Should().Equal(selection.ExpectedTitles);
             }
             finally
             {
@@ -69,11 +66,11 @@ namespace ProjectV.InputProcessing.Tests
                 new[]
                 {
                     "Status,Thing Name",
-                    $",{RepeatedTitle}",
+                    $",{CsvTitleSelectionCases.RepeatedTitle}",
                     ",",
-                    $",\"{QuotedTitle}\"",
-                    $"Watched,{WatchedTitle}",
-                    $",{RepeatedTitle}",
+                    $",\"{CsvTitleSelectionCases.QuotedTitle}\"",
+                    $"Watched,{CsvTitleSelectionCases.WatchedTitle}",
+                    $",{CsvTitleSelectionCases.RepeatedTitle}",
                 }
             );
             return path;

@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Compile Include="..\Fixtures\ContractServer.cs" Link="ContractServer.cs" />
+    <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />
     <Content Include="..\Fixtures\Steam\*.json" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
