@@ -10,31 +10,33 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
 {
     public abstract class ScenarioBaseTest : WebApplicationTestBase<Startup>
     {
-        private const string UserName = "scenario-user";
-        protected const string Password = "sample-password";
+        protected const string AccountName = "scenario-user";
+        protected const string AccountPassword = "sample-password";
 
-        protected ScenarioBaseTest()
+        private readonly bool _allowSignup;
+
+        protected ScenarioBaseTest(bool allowSignup)
         {
+            _allowSignup = allowSignup;
         }
 
         protected override WebApplicationFactory<Startup> CreateFactory()
         {
-            // Each scenario builds its own user store through the real registration endpoint.
             return new TestWebApplicationFactory<Startup>
             {
-                Settings = { ["UserServiceOptions:AllowSignup"] = "true" }
+                Settings = { ["UserServiceOptions:AllowSignup"] = _allowSignup.ToString() },
             };
         }
 
         protected async Task RegisterUserAsync()
         {
-            using var response = await CommunicationApi.SignupAsync(Client, UserName, Password);
+            using var response = await CommunicationApi.SignupAsync(Client, AccountName, AccountPassword);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         protected Task<HttpResponseMessage> LoginAsync(string password)
         {
-            return CommunicationApi.LoginAsync(Client, UserName, password);
+            return CommunicationApi.LoginAsync(Client, AccountName, password);
         }
     }
 }

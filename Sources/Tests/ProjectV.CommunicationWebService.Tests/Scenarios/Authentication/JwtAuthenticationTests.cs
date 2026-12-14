@@ -14,6 +14,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
     public sealed class JwtAuthenticationTests : ScenarioBaseTest
     {
         public JwtAuthenticationTests()
+            : base(allowSignup: true)
         {
         }
 
@@ -24,7 +25,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             await RegisterUserAsync();
 
             // Act.
-            using var login = await LoginAsync(Password);
+            using var login = await LoginAsync(AccountPassword);
 
             // Assert.
             login.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -53,7 +54,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
         {
             // Arrange.
             await RegisterUserAsync();
-            using var login = await LoginAsync(Password);
+            using var login = await LoginAsync(AccountPassword);
             login.StatusCode.Should().Be(HttpStatusCode.OK);
             var tokens = await login.Content.ReadFromJsonAsync<TokenResponse>();
             string? token = tokens?.AccessToken?.Token;
