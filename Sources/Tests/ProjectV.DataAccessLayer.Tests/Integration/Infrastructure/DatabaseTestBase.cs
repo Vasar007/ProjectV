@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;
 
-namespace ProjectV.DataAccessLayer.Tests.Integration
+namespace ProjectV.DataAccessLayer.Tests.Integration.Infrastructure
 {
     public abstract class DatabaseTestBase : IAsyncLifetime
     {

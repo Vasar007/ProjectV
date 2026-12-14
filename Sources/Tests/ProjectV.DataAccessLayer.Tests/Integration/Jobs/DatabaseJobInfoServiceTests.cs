@@ -3,10 +3,11 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.DataAccessLayer.Services.Jobs;
 using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Persistence;
+using ProjectV.DataAccessLayer.Tests.Integration.Infrastructure;
 using ProjectV.Models.Internal.Jobs;
 using Xunit;
 
-namespace ProjectV.DataAccessLayer.Tests.Integration
+namespace ProjectV.DataAccessLayer.Tests.Integration.Jobs
 {
     [Collection(nameof(PostgresCollection))]
     [Trait("Category", "Integration")]

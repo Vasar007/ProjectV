@@ -1,9 +1,10 @@
 ﻿using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using ProjectV.DataAccessLayer.Tests.Integration.Infrastructure;
 using Xunit;
 
-namespace ProjectV.DataAccessLayer.Tests.Integration
+namespace ProjectV.DataAccessLayer.Tests.Integration.Schema
 {
     [Collection(nameof(PostgresCollection))]
     [Trait("Category", "Integration")]

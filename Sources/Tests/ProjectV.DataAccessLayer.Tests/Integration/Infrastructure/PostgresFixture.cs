@@ -2,7 +2,7 @@
 using Testcontainers.PostgreSql;
 using Xunit;
 
-namespace ProjectV.DataAccessLayer.Tests.Integration
+namespace ProjectV.DataAccessLayer.Tests.Integration.Infrastructure
 {
     public sealed class PostgresFixture : IAsyncLifetime
     {

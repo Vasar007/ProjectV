@@ -3,11 +3,12 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.DataAccessLayer.Services.Tokens;
 using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Persistence;
+using ProjectV.DataAccessLayer.Tests.Integration.Infrastructure;
 using ProjectV.Models.Authorization.Tokens;
 using ProjectV.Models.Users;
 using Xunit;
 
-namespace ProjectV.DataAccessLayer.Tests.Integration
+namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
 {
     [Collection(nameof(PostgresCollection))]
     [Trait("Category", "Integration")]
