@@ -58,7 +58,7 @@ namespace ProjectV.DataAccessLayer.Services.Tokens
         {
             RefreshTokenDbInfo? tokenDbModel = await _context.ExecuteIfCanUseDb(
                 () => _context.GetTokenDbSet(),
-                dbSet => dbSet.FirstOrDefaultAsync(token => token.WrappedUserId == userId)
+                dbSet => dbSet.FirstOrDefaultAsync(token => token.UserId == userId.Value)
             );
 
             return tokenDbModel is null ? null : _mapper.MapToRefreshTokenInfo(tokenDbModel);
