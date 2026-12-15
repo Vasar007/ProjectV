@@ -51,7 +51,7 @@ namespace ProjectV.CommunicationWebService
                 )
             );
             services.AddTransient<ITokenGenerator, TokenGenerator>();
-            services.AddTransient<ITokenService, TokenService>();
+            services.AddSingleton<ITokenService, TokenService>();
             services.AddSingleton<IUserService, UserService>();
 
             services

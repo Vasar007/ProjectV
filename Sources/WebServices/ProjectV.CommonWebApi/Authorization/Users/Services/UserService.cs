@@ -6,7 +6,6 @@ using ProjectV.CommonWebApi.Authorization.Passwords;
 using ProjectV.CommonWebApi.Authorization.Tokens.Services;
 using ProjectV.Configuration;
 using ProjectV.Configuration.Options;
-using ProjectV.DataAccessLayer.Services.Tokens;
 using ProjectV.DataAccessLayer.Services.Users;
 using ProjectV.Models.Authorization;
 using ProjectV.Models.Authorization.Tokens;
@@ -22,21 +21,18 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
         private readonly ITokenService _tokenService;
         private readonly IPasswordManager _passwordManager;
         private readonly IUserInfoService _userInfoService;
-        private readonly IRefreshTokenInfoService _refreshTokenInfoService;
 
 
         public UserService(
             IOptions<UserServiceOptions> userServiceOptions,
             ITokenService tokenService,
             IPasswordManager passwordManager,
-            IUserInfoService userInfoService,
-            IRefreshTokenInfoService refreshTokenInfoService)
+            IUserInfoService userInfoService)
         {
             _userServiceOptions = userServiceOptions.GetCheckedValue();
             _tokenService = tokenService.ThrowIfNull(nameof(tokenService));
             _passwordManager = passwordManager.ThrowIfNull(nameof(passwordManager));
             _userInfoService = userInfoService.ThrowIfNull(nameof(userInfoService));
-            _refreshTokenInfoService = refreshTokenInfoService.ThrowIfNull(nameof(refreshTokenInfoService));
 
             // Create system user if needed.
             _ = FindOrCreateSystemUserAsync();
@@ -166,21 +162,9 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
             };
         }
 
-        public async Task<LogoutResponse> LogoutAsync(UserId userId)
+        public async Task<LogoutResponse> LogoutAsync(UserId userId, Guid sessionId)
         {
-            RefreshTokenInfo? refreshToken = await _refreshTokenInfoService.FindByUserIdAsync(userId);
-
-            if (refreshToken is null)
-            {
-                return new LogoutResponse
-                {
-                    Success = true
-                };
-            }
-
-            int deleteCounter = await _refreshTokenInfoService.DeleteAsync(refreshToken.Id);
-
-            if (deleteCounter >= 0)
+            if (await _tokenService.EndSessionAsync(userId, sessionId))
             {
                 return new LogoutResponse
                 {

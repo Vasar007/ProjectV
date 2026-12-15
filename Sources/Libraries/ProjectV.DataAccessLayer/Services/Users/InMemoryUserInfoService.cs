@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Acolyte.Exceptions;
 using ProjectV.DataAccessLayer.Services.Basic;
+using ProjectV.Models.Authorization.Tokens;
 using ProjectV.Models.Users;
 
 namespace ProjectV.DataAccessLayer.Services.Users
@@ -12,6 +13,20 @@ namespace ProjectV.DataAccessLayer.Services.Users
     {
         public InMemoryUserInfoService()
         {
+        }
+
+        internal bool TrySetRefreshToken(UserInfo user, RefreshTokenInfo? token)
+        {
+            var updated = new UserInfo(
+                user.Id,
+                user.UserName,
+                user.Password,
+                user.PasswordSalt,
+                user.CreationTimeUtc,
+                user.Active,
+                token
+            );
+            return _storage.TryUpdate(user.Id, updated, user);
         }
 
         #region IUserInfoService Implementation

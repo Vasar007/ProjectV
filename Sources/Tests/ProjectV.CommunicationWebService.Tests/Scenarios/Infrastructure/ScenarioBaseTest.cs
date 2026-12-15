@@ -1,9 +1,12 @@
 ﻿using System.Net;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using ProjectV.CommunicationWebService.Tests.ForTests;
+using ProjectV.Models.Users;
+using ProjectV.Models.WebServices.Responses;
 using ProjectV.Tests.Web;
 
 namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
@@ -28,15 +31,18 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
             };
         }
 
-        protected async Task RegisterUserAsync()
+        protected async Task<UserId> RegisterUserAsync(string userName = AccountName)
         {
-            using var response = await CommunicationApi.SignupAsync(Client, AccountName, AccountPassword);
+            using var response = await CommunicationApi.SignupAsync(Client, userName, AccountPassword);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var registration = await response.Content.ReadFromJsonAsync<SignupResponse>();
+            registration.Should().NotBeNull();
+            return UserId.Wrap(registration!.UserId);
         }
 
-        protected Task<HttpResponseMessage> LoginAsync(string password)
+        protected Task<HttpResponseMessage> LoginAsync(string password, string userName = AccountName)
         {
-            return CommunicationApi.LoginAsync(Client, AccountName, password);
+            return CommunicationApi.LoginAsync(Client, userName, password);
         }
     }
 }
