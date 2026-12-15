@@ -22,15 +22,20 @@ and [activity policies] outside their scope.
 | Area                   | What the tests cover                              |
 | ---------------------- | ------------------------------------------------- |
 | [Shell] and [builders] | Shell setup and configuration validation          |
+| [Shell jobs]           | Save results, rejected saves and crawler failures |
 | [Jobs]                 | Scheduling inputs and validation                  |
 | [Input]                | Reading titles and choosing sources               |
 | [Search]               | Sending queries and reporting provider failures   |
 | [Pipeline]             | Delivering ratings and handling an empty search   |
 | [Output]               | Grouping, sorting and saving results              |
 
-These tests exercise parts of a job. They do not run a full job through
-the shell. [Issue 344] tracks completion after the input flow rejects a
-title.
+The [shell jobs] use `Shell.Run` with one crawler and in-memory output.
+The tests compare the movie and score at the destination with the expected
+values. An accepted save returns `Ok`. A rejected save returns
+`OutputUnsaved`. If the crawler fails, the shell returns `Error` without
+saving.
+
+[Issue 344] tracks completion after the input flow rejects a title.
 
 ## Infrastructure
 
@@ -59,6 +64,7 @@ coverage exclusions.
 [Media directories]: ../../../Sources/Tests/ProjectV.ContentDirectories.Tests
 [activity policies]: ../../../Sources/Libraries/ProjectV.Activities/PolicyModels.fs
 [Shell]: ../../../Sources/Tests/ProjectV.Core.Tests/ShellTests.cs
+[Shell jobs]: ../../../Sources/Tests/ProjectV.Core.Tests/Scenarios/ShellRunTests.cs
 [builders]: ../../../Sources/Tests/ProjectV.Core.Tests/ShellBuilders
 [Jobs]: ../../../Sources/Tests/ProjectV.Executors.Tests
 [Input]: ../../../Sources/Tests/ProjectV.InputProcessing.Tests
