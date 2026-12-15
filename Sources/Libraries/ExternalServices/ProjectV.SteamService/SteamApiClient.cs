@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -24,12 +25,6 @@ namespace ProjectV.SteamService
         /// </summary>
         private readonly IDataMapper<SteamAppBriefInfoList, SteamBriefInfoContainer>
             _containerMapper = new DataMapperSteamContainer();
-
-        /// <summary>
-        /// Helper class to transform raw DTO objects to concrete object without extra data.
-        /// </summary>
-        private readonly IDataMapper<SteamApp, SteamGameInfo> _dataMapper =
-            new DataMapperSteamGame();
 
         /// <summary>
         /// Third-party helper class to make a calls to Steam API.
@@ -69,11 +64,14 @@ namespace ProjectV.SteamService
 
             try
             {
-                SteamApp response = await _steamApiClient.GetSteamAppAsync(
-                    appId, (CountryCode) countryCode, (Language) language, token
-                );
-
-                return _dataMapper.Transform(response);
+                var response = await GetAppDetailsAsync(appId, countryCode, language, token);
+                var dateCulture = language switch
+                {
+                    SteamResponseLanguage.English => CultureInfo.InvariantCulture,
+                    SteamResponseLanguage.German => CultureInfo.GetCultureInfo("de-DE"),
+                    _ => CultureInfo.CurrentCulture,
+                };
+                return response is null ? null : DataMapperSteamGame.Transform(response, dateCulture);
             }
             catch (Exception ex)
             {
@@ -81,6 +79,31 @@ namespace ProjectV.SteamService
                                  $"\"{appId.ToString()}\".");
 
                 return null;
+            }
+        }
+
+        private async Task<SteamApp?> GetAppDetailsAsync(
+            int appId,
+            SteamCountryCode countryCode,
+            SteamResponseLanguage language,
+            CancellationToken token
+        )
+        {
+            // SteamWebApiLib 1.1.0 inserts a decimal point and parses prices in the current culture.
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                return await _steamApiClient.GetSteamAppAsync(
+                    appId,
+                    (CountryCode) countryCode,
+                    (Language) language,
+                    token
+                );
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
             }
         }
 
