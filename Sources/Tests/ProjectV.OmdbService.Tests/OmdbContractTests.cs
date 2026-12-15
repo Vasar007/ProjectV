@@ -1,13 +1,11 @@
 ﻿using System;
-using System.Globalization;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
-using ProjectV.Models.Data;
+using ProjectV.OmdbService.Tests.Helpers;
 using ProjectV.OmdbService.Tests.TestCases;
 using ProjectV.Tests.Cases;
-using WireMock.RequestBuilders;
 using Xunit;
 
 namespace ProjectV.OmdbService.Tests
@@ -16,11 +14,11 @@ namespace ProjectV.OmdbService.Tests
     [Trait("Category", "Contract")]
     public sealed class OmdbContractTests
     {
-        private const string ApiKey = "test-key";
-
         public OmdbContractTests()
         {
         }
+
+        #region TryGetItemByTitleAsync Tests
 
         [Theory]
         [ClassData(typeof(MovieCultureCases))]
@@ -28,12 +26,13 @@ namespace ProjectV.OmdbService.Tests
         {
             // Arrange.
             var sample = testCase.Value;
-            using var client = new OmdbClient(ApiKey);
+            using var provider = new OmdbFixture(sample.Title, sample.Fixture, sample.Culture);
 
             // Act.
-            var movie = await GetMovieAsync(client, sample.Title, sample.Fixture, sample.Culture);
+            var movie = await provider.Client.TryGetItemByTitleAsync(sample.Title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
             movie.Should().NotBeNull();
             using var scope = new AssertionScope();
             movie!.ThingId.Should().Be(12345);
@@ -50,14 +49,22 @@ namespace ProjectV.OmdbService.Tests
         public async Task TryGetItemByTitleAsync_SkipsOnlyTheIncompleteMovie(TestCase<string> fixture)
         {
             // Arrange.
-            using var client = new OmdbClient(ApiKey);
+            const string upcoming = "Upcoming Movie";
             var valid = MovieCultureCases.Grouped;
+            using var provider = new OmdbFixture(upcoming, fixture.Value, valid.Culture);
 
             // Act.
-            var missing = await GetMovieAsync(client, "Upcoming Movie", fixture.Value, valid.Culture);
-            var next = await GetMovieAsync(client, valid.Title, valid.Fixture, valid.Culture);
+            var missing = await provider.Client.TryGetItemByTitleAsync(upcoming).WaitAsync(ContractServer.Timeout);
+            provider.Server.StatusCodes.Should().Equal(200);
+            provider.RequestsFor(upcoming).Should().Be(1);
+
+            provider.AddMovie(valid.Title, valid.Fixture);
+            var next = await provider.Client.TryGetItemByTitleAsync(valid.Title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            provider.Server.StatusCodes.Should().Equal(200, 200);
+            provider.RequestsFor(upcoming).Should().Be(1);
+            provider.RequestsFor(valid.Title).Should().Be(1);
             missing.Should().BeNull();
             next.Should().NotBeNull();
             using var scope = new AssertionScope();
@@ -71,37 +78,14 @@ namespace ProjectV.OmdbService.Tests
         {
             // Arrange.
             const string title = "missing";
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/").WithParam("t", title),
-                "movie-by-title-not-found.json"
-            );
-            using var client = new OmdbClient(ApiKey);
+            using var provider = new OmdbFixture(title, "movie-by-title-not-found.json");
 
             // Act.
-            var movie = await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+            var movie = await provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
-            server.AssertSingleMatch();
+            provider.Server.StatusCodes.Should().Equal(200);
             movie.Should().BeNull();
-        }
-
-        #region Helper Methods
-
-        private static async Task<OmdbMovieInfo?> GetMovieAsync(
-            OmdbClient client,
-            string title,
-            string fixture,
-            string culture)
-        {
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/").WithParam("t", title),
-                fixture
-            );
-            // The server sets the invariant culture on startup and restores the original on disposal.
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-            var movie = await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
-            server.AssertSingleMatch();
-            return movie;
         }
 
         #endregion

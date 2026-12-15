@@ -1,18 +1,13 @@
-﻿using System;
-using System.Globalization;
-using System.IO;
-using System.Net.Http;
-using System.Threading;
+﻿using System.Globalization;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
 using ProjectV.Models.Data;
 using ProjectV.SteamService.Models;
-using ProjectV.SteamService.Tests.Helpers.Stubs.Http;
+using ProjectV.SteamService.Tests.Helpers;
 using ProjectV.SteamService.Tests.TestCases;
 using ProjectV.Tests.Cases;
-using WireMock.RequestBuilders;
 using Xunit;
 
 namespace ProjectV.SteamService.Tests
@@ -21,7 +16,6 @@ namespace ProjectV.SteamService.Tests
     [Trait("Category", "Contract")]
     public sealed class SteamContractTests
     {
-        private const string DetailsPath = "/api/appdetails";
         private const int GameId = 730;
 
         public SteamContractTests()
@@ -34,18 +28,13 @@ namespace ProjectV.SteamService.Tests
         public async Task GetAppListAsync_MapsEachAppIdToItsName()
         {
             // Arrange.
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "app-list-success.json");
-            string body = await File.ReadAllTextAsync(path);
-            var handler = new StubSteamCatalogHandler((_, _) => StubSteamCatalogHandler.Page(body));
-            using var transport = new HttpClient(handler);
-            using var client = new SteamApiClient("test-key", transport);
-            using var timeout = new CancellationTokenSource(ContractServer.Timeout);
+            using var provider = SteamCatalogFixture.FromFixture("app-list-success.json");
 
             // Act.
-            var apps = await client.GetAppListAsync(timeout.Token);
+            var apps = await provider.Client.GetAppListAsync(provider.Token);
 
             // Assert.
-            handler.Requests.Should().ContainSingle();
+            provider.Requests.Should().ContainSingle();
             apps.Results.Should().SatisfyRespectively(
                 app => AssertApp(app, 730, "Synthetic Game Alpha"),
                 app => AssertApp(app, 570, "Synthetic Game Beta"),
@@ -63,15 +52,18 @@ namespace ProjectV.SteamService.Tests
         {
             // Arrange.
             var expected = testCase.Value;
-            using var server = StartDetailsServer(GameId, expected.Fixture, expected.Language);
-            using var client = CreateClient(server);
-            using var timeout = new CancellationTokenSource(ContractServer.Timeout);
+            using var provider = new SteamDetailsFixture(GameId, expected.Fixture, expected.Language);
 
             // Act.
-            var game = await GetGameAsync(client, GameId, expected.Culture, timeout.Token, expected.Language);
+            var call = await SteamDetailsFixture.InCultureAsync(
+                expected.Culture,
+                () => provider.Client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, expected.Language, provider.Token)
+            );
 
             // Assert.
-            server.AssertSingleMatch();
+            provider.Server.StatusCodes.Should().Equal(200);
+            call.AfterCall.Should().BeSameAs(call.Caller);
+            var game = call.Game;
             game.Should().NotBeNull();
             using var scope = new AssertionScope();
             game!.ThingId.Should().Be(GameId);
@@ -88,23 +80,29 @@ namespace ProjectV.SteamService.Tests
         {
             // Arrange.
             var expected = SteamGameDetailsCases.PaidGame;
-            using var server = StartDetailsServer(GameId, expected.Fixture);
-            using var client = CreateClient(server);
-            using var timeout = new CancellationTokenSource(ContractServer.Timeout);
+            using var provider = new SteamDetailsFixture(GameId, expected.Fixture, expected.Language);
             var defaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+            var getGame = () => provider.Client.TryGetSteamAppAsync(
+                GameId,
+                SteamCountryCode.USA,
+                expected.Language,
+                provider.Token
+            );
 
             // Act.
-            var games = await Task.WhenAll(
-                GetGameAsync(client, GameId, "de-DE", timeout.Token),
-                GetGameAsync(client, GameId, "ru-RU", timeout.Token)
+            var calls = await Task.WhenAll(
+                SteamDetailsFixture.InCultureAsync("de-DE", getGame),
+                SteamDetailsFixture.InCultureAsync("ru-RU", getGame)
             );
 
             // Assert.
+            provider.Server.StatusCodes.Should().Equal(200, 200);
             CultureInfo.DefaultThreadCurrentCulture.Should().BeSameAs(defaultCulture);
-            foreach (var game in games)
+            foreach (var call in calls)
             {
-                game.Should().NotBeNull();
-                AssertPrices(game!, expected);
+                call.AfterCall.Should().BeSameAs(call.Caller);
+                call.Game.Should().NotBeNull();
+                AssertPrices(call.Game!, expected);
             }
         }
 
@@ -112,16 +110,19 @@ namespace ProjectV.SteamService.Tests
         public async Task TryGetSteamAppAsync_PaidGameWithoutPriceReturnsNull()
         {
             // Arrange.
-            using var server = StartDetailsServer(GameId, "app-detail-unavailable.json");
-            using var client = CreateClient(server);
-            using var timeout = new CancellationTokenSource(ContractServer.Timeout);
+            const SteamResponseLanguage language = SteamResponseLanguage.English;
+            using var provider = new SteamDetailsFixture(GameId, "app-detail-unavailable.json", language);
 
             // Act.
-            var game = await GetGameAsync(client, GameId, "de-DE", timeout.Token);
+            var call = await SteamDetailsFixture.InCultureAsync(
+                "de-DE",
+                () => provider.Client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, language, provider.Token)
+            );
 
             // Assert.
-            server.AssertSingleMatch();
-            game.Should().BeNull();
+            provider.Server.StatusCodes.Should().Equal(200);
+            call.AfterCall.Should().BeSameAs(call.Caller);
+            call.Game.Should().BeNull();
         }
 
         [Fact]
@@ -129,64 +130,24 @@ namespace ProjectV.SteamService.Tests
         {
             // Arrange.
             const int missingId = 999;
-            using var server = StartDetailsServer(missingId, "app-detail-not-found.json");
-            using var client = CreateClient(server);
-            using var timeout = new CancellationTokenSource(ContractServer.Timeout);
+            const SteamResponseLanguage language = SteamResponseLanguage.English;
+            using var provider = new SteamDetailsFixture(missingId, "app-detail-not-found.json", language);
 
             // Act.
-            var game = await GetGameAsync(client, missingId, "ru-RU", timeout.Token);
+            var call = await SteamDetailsFixture.InCultureAsync(
+                "ru-RU",
+                () => provider.Client.TryGetSteamAppAsync(missingId, SteamCountryCode.USA, language, provider.Token)
+            );
 
             // Assert.
-            server.AssertSingleMatch();
-            game.Should().BeNull();
+            provider.Server.StatusCodes.Should().Equal(200);
+            call.AfterCall.Should().BeSameAs(call.Caller);
+            call.Game.Should().BeNull();
         }
 
         #endregion
 
         #region Helper Methods
-
-        private static ContractServer StartDetailsServer(
-            int appId,
-            string fixture,
-            SteamResponseLanguage language = SteamResponseLanguage.English
-        )
-        {
-            return ContractServer.Start(
-                Request.Create().UsingGet().WithPath(DetailsPath)
-                    .WithParam("appids", appId.ToString(CultureInfo.InvariantCulture))
-                    .WithParam("cc", "US")
-                    .WithParam("l", language.ToString().ToLowerInvariant()),
-                fixture
-            );
-        }
-
-        private static async Task<SteamGameInfo?> GetGameAsync(
-            SteamApiClient client,
-            int appId,
-            string cultureName,
-            CancellationToken token,
-            SteamResponseLanguage language = SteamResponseLanguage.English
-        )
-        {
-            var previous = CultureInfo.CurrentCulture;
-            var caller = CultureInfo.GetCultureInfo(cultureName);
-            try
-            {
-                CultureInfo.CurrentCulture = caller;
-                var game = await client.TryGetSteamAppAsync(
-                    appId,
-                    SteamCountryCode.USA,
-                    language,
-                    token
-                );
-                CultureInfo.CurrentCulture.Should().BeSameAs(caller);
-                return game;
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = previous;
-            }
-        }
 
         private static void AssertPrices(SteamGameInfo game, SteamGameDetails expected)
         {
@@ -200,18 +161,6 @@ namespace ProjectV.SteamService.Tests
         {
             app.AppId.Should().Be(expectedId);
             app.Name.Should().Be(expectedName);
-        }
-
-        private static SteamApiClient CreateClient(ContractServer server)
-        {
-            string authority = server.Address.GetLeftPart(UriPartial.Authority);
-            return new SteamApiClient(new SteamWebApiLib.SteamApiConfig
-            {
-                ApiKey = "test-key",
-                SteamPoweredBaseUrl = authority,
-                SteamStoreBaseUrl = authority,
-                RetryAttempts = 0,
-            });
         }
 
         #endregion
