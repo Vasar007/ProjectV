@@ -28,7 +28,7 @@ namespace ProjectV.TelegramBotWebService.Options
         {
             Bot.ThrowIfNull(nameof(Bot));
             ServiceApiUrl.ThrowIfNullOrWhiteSpace(nameof(ServiceApiUrl));
-            WorkingMode.ThrowIfEnumValueIsUndefined(nameof(WorkingMode));
+            WorkingMode.ThrowIfUndefined(nameof(WorkingMode));
         }
 
         #endregion
@@ -40,7 +40,7 @@ namespace ProjectV.TelegramBotWebService.Options
 
         public bool IsMode(TelegramBotWebServiceWorkingMode expectedMode)
         {
-            expectedMode.ThrowIfEnumValueIsUndefined(nameof(expectedMode));
+            expectedMode.ThrowIfUndefined(nameof(expectedMode));
 
             if (WorkingMode == TelegramBotWebServiceWorkingMode.Default)
             {

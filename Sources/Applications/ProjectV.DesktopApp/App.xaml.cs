@@ -4,7 +4,6 @@ using System.Net.Http;
 using System.Threading;
 using System.Windows;
 using System.Windows.Markup;
-using Acolyte.Exceptions;
 using Acolyte.Exceptions.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,6 +25,7 @@ namespace ProjectV.DesktopApp
     public sealed partial class App : PrismApplication
     {
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<App>();
+        private readonly UnhandledExceptionHandlerWrapper _exceptionHandler;
 
 
         public App()
@@ -40,9 +40,8 @@ namespace ProjectV.DesktopApp
                 )
             );
 
-            AppDomainUnhandledExceptionManager.SetHandler(
-                new UnhandledExceptionHandlerWrapper(Application_OnUnhandledException)
-            );
+            _exceptionHandler = new UnhandledExceptionHandlerWrapper(Application_OnUnhandledException);
+            AppDomainUnhandledExceptionManager.RegisterHandler(_exceptionHandler);
 
             _logger.PrintHeader("Desktop client application started.");
         }
@@ -103,6 +102,7 @@ namespace ProjectV.DesktopApp
 
         private void Application_Exit(object sender, ExitEventArgs e)
         {
+            AppDomainUnhandledExceptionManager.UnregisterHandler(_exceptionHandler);
             _logger.PrintFooter("Desktop client application stopped.");
         }
 

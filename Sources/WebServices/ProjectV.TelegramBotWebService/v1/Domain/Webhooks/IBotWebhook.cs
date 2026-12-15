@@ -1,6 +1,6 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
-using Acolyte.Common.Disposal;
+using Acolyte.Basic.Disposal;
 
 namespace ProjectV.TelegramBotWebService.v1.Domain.Webhooks
 {

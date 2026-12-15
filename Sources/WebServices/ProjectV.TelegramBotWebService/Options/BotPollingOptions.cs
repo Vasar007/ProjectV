@@ -26,7 +26,7 @@ namespace ProjectV.TelegramBotWebService.Options
 
         public void Validate()
         {
-            ProcessingMode.ThrowIfEnumValueIsUndefined(nameof(ProcessingMode));
+            ProcessingMode.ThrowIfUndefined(nameof(ProcessingMode));
         }
 
         #endregion
@@ -38,7 +38,7 @@ namespace ProjectV.TelegramBotWebService.Options
 
         public bool IsMode(BotPollingProcessingMode expectedMode)
         {
-            expectedMode.ThrowIfEnumValueIsUndefined(nameof(expectedMode));
+            expectedMode.ThrowIfUndefined(nameof(expectedMode));
 
             if (ProcessingMode == BotPollingProcessingMode.Default)
             {
