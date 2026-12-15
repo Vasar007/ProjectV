@@ -86,6 +86,7 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             IReadOnlyList<string> data = _textProcessor.ParseAsSeparateLines(message.Text);
 
             string command = _textProcessor.ParseCommand(data[0]);
+            var user = new TelegramUserKey(message.Chat.Id, message.From?.Id);
 
             Task responseTask = command switch
             {
@@ -93,13 +94,13 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
 
                 _ when IsCommand(ServicesCommand, command) => SendResponseToServicesCommand(message.Chat.Id, cancellationToken),
 
-                _ when IsCommand(RequestCommand, command) => SendResponseToRequestCommand(message.Chat.Id, cancellationToken),
+                _ when IsCommand(RequestCommand, command) => SendResponseToRequestCommand(user, cancellationToken),
 
-                _ when IsCommand(CancelCommand, command) => SendResponseToCancelCommand(message.Chat.Id, cancellationToken),
+                _ when IsCommand(CancelCommand, command) => SendResponseToCancelCommand(user, cancellationToken),
 
                 _ when IsCommand(HelpCommand, command) => SendResponseToHelpCommand(message.Chat.Id, cancellationToken),
 
-                _ => TryHandleContinuation(message, data, cancellationToken)
+                _ => TryHandleContinuation(user, data, cancellationToken)
             };
 
             await responseTask;
@@ -151,13 +152,12 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             );
         }
 
-        private async Task SendResponseToRequestCommand(long chatId,
+        private async Task SendResponseToRequestCommand(TelegramUserKey user,
             CancellationToken cancellationToken)
         {
             _logger.Info($"Processes {RequestCommand} command.");
 
-            var jobParams = new StartJobParamsRequest();
-            _userCache.TryAddUser(chatId, jobParams);
+            _userCache.StartRequest(user);
 
             ReplyKeyboardMarkup? replyKeyboard = new[]
             {
@@ -166,7 +166,7 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             };
 
             await _botService.SendMessageAsync(
-                chatId: chatId,
+                chatId: user.ChatId,
                 text: "Enter service name.",
                 replyMarkup: replyKeyboard,
                 cancellationToken: cancellationToken
@@ -214,35 +214,33 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             );
         }
 
-        private async Task ContinueRequestCommandWithData(long chatId, IReadOnlyList<string> data,
+        private async Task ContinueRequestCommandWithData(TelegramUserKey user, IReadOnlyList<string> data,
             StartJobParamsRequest jobParams, CancellationToken cancellationToken)
         {
             _logger.Info($"Continue process {RequestCommand} command with data.");
 
-            jobParams.ThingNames = data.ToList();
-
             await _botService.SendMessageAsync(
-                chatId: chatId,
+                chatId: user.ChatId,
                 text: "Send request to process data. Return later to see results.",
                 replyMarkup: new ReplyKeyboardRemove(),
                 cancellationToken: cancellationToken
             );
 
-            // Schedule task for request and waiting for service response.
-            _ = _responseReceiver.ScheduleRequestAsync(
-                _botService, chatId, jobParams, cancellationToken
-            );
-
-            _userCache.TryRemoveUser(chatId);
+            // A new request or a cancellation can arrive while the bot sends the reply.
+            if (_userCache.TryTakeRequest(user, jobParams))
+            {
+                jobParams.ThingNames = data.ToList();
+                _ = _responseReceiver.ScheduleRequestAsync(_botService, user.ChatId, jobParams, cancellationToken);
+            }
         }
 
-        private async Task SendResponseToCancelCommand(long chatId,
+        private async Task SendResponseToCancelCommand(TelegramUserKey user,
             CancellationToken cancellationToken)
         {
             _logger.Info($"Processes {CancelCommand} command.");
 
             string message;
-            if (_userCache.TryRemoveUser(chatId))
+            if (_userCache.TryCancelRequest(user))
             {
                 message = "Cancel the operation.";
             }
@@ -252,7 +250,7 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             }
 
             await _botService.SendMessageAsync(
-                chatId: chatId,
+                chatId: user.ChatId,
                 text: message,
                 replyMarkup: new ReplyKeyboardRemove(),
                 cancellationToken: cancellationToken
@@ -270,25 +268,23 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Handlers
             );
         }
 
-        private async Task TryHandleContinuation(Message message, IReadOnlyList<string> data,
+        private async Task TryHandleContinuation(TelegramUserKey user, IReadOnlyList<string> data,
             CancellationToken cancellationToken)
         {
-            if (!_userCache.TryGetUser(message.Chat.Id, out StartJobParamsRequest? jobData))
+            if (!_userCache.TryGetRequest(user, out StartJobParamsRequest? jobData))
             {
-                await SendResponseToInvalidMessage(message.Chat.Id);
+                await SendResponseToInvalidMessage(user.ChatId);
                 return;
             }
 
             if (jobData.Requirements is null)
             {
                 string serviceName = data[0];
-                await ContinueRequestCommandWithService(
-                    message.Chat.Id, serviceName, jobData, cancellationToken
-                );
+                await ContinueRequestCommandWithService(user.ChatId, serviceName, jobData, cancellationToken);
                 return;
             }
 
-            await ContinueRequestCommandWithData(message.Chat.Id, data, jobData, cancellationToken);
+            await ContinueRequestCommandWithData(user, data, jobData, cancellationToken);
         }
 
         private static ConfigRequirements CreateRequirements(string serviceName,

@@ -10,6 +10,9 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
 {
     internal sealed class StubCommunicationServiceClient : ICommunicationServiceClient
     {
+        public ProcessingResponse? Response { get; init; }
+        public StartJobParamsRequest? StartedJob { get; private set; }
+
         public StubCommunicationServiceClient()
         {
         }
@@ -25,7 +28,13 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
             StartJobParamsRequest jobParams,
             CancellationToken cancellationToken = default)
         {
-            throw new InvalidOperationException("The selected commands do not start a job.");
+            if (Response is null)
+            {
+                throw new InvalidOperationException("The selected commands do not start a job.");
+            }
+
+            StartedJob = jobParams;
+            return Task.FromResult<Result<ProcessingResponse, ErrorResponse>>(Result.Ok(Response));
         }
 
         public void Dispose()
