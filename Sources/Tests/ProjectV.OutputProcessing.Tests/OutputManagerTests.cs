@@ -6,9 +6,9 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.IO.Output;
 using ProjectV.IO.Output.WebService;
-using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
-using ProjectV.OutputProcessing.Tests.Helpers.Stubs.Outputters;
+using ProjectV.OutputProcessing.Tests.Helpers;
+using ProjectV.OutputProcessing.Tests.Helpers.Generators.Ratings;
 using ProjectV.OutputProcessing.Tests.TestCases;
 using ProjectV.Tests.Cases;
 using Xunit;
@@ -146,14 +146,12 @@ namespace ProjectV.OutputProcessing.Tests
             // Arrange.
             var results = testCase.Value;
             var manager = CreateManagerWithAllArguments(DefaultStorageName);
-            var first = new StubOutputter(results.FirstSucceeded);
-            var last = new StubOutputter(results.LastSucceeded);
-            var removed = new StubOutputter(success: false);
-            manager.Add(first);
-            manager.Add(first);
-            manager.Add(last);
-            manager.Add(removed);
-            manager.Remove(removed);
+            var destinations = new OutputDestinations(results.FirstSucceeded, results.LastSucceeded);
+            manager.Add(destinations.First);
+            manager.Add(destinations.First);
+            manager.Add(destinations.Last);
+            manager.Add(destinations.Removed);
+            bool removed = manager.Remove(destinations.Removed);
             var flow = manager.CreateFlow(StorageName);
             await flow.ProcessAsync(CreateSingleRatingBatch()).WaitAsync(Timeout);
 
@@ -162,10 +160,11 @@ namespace ProjectV.OutputProcessing.Tests
 
             // Assert.
             using var scope = new AssertionScope();
+            removed.Should().BeTrue();
             saved.Should().Be(results.ExpectedSuccess);
-            first.SaveCount.Should().Be(1);
-            last.SaveCount.Should().Be(1);
-            removed.SaveCount.Should().Be(0);
+            destinations.First.SaveCount.Should().Be(1);
+            destinations.Last.SaveCount.Should().Be(1);
+            destinations.Removed.SaveCount.Should().Be(0);
         }
 
         [Fact]
@@ -199,9 +198,7 @@ namespace ProjectV.OutputProcessing.Tests
 
         private static RatingDataContainer CreateRating(int id, double score, Guid ratingId)
         {
-            // Reverse the vote order so that sorting by the wrong field changes the result.
-            var item = new BasicInfo(id, $"Film {id}", 20, voteAverage: 10 - score);
-            return new RatingDataContainer(item, score, ratingId);
+            return RatingDataGenerator.Instance.CreateRating(id, score, ratingId);
         }
 
         #endregion
