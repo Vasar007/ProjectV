@@ -14,12 +14,13 @@ namespace ProjectV.Core.Tests.Helpers.Stubs.Http
     {
         private static readonly Uri UploadUri = new("https://drive.invalid/session");
 
-        public string Listing { get; init; } = """{"files":[]}""";
-        public string? FirstPage { get; init; }
-        public HttpStatusCode ListingStatus { get; init; } = HttpStatusCode.OK;
+        private string? _firstPage;
+        private string _listing = """{"files":[]}""";
+        private HttpStatusCode _listingStatus = HttpStatusCode.OK;
+
         public Action? OnUpload { get; init; }
-        public string Download { get; init; } = string.Empty;
-        public HttpStatusCode TransferStatus { get; init; } = HttpStatusCode.OK;
+        public string Download { get; set; } = string.Empty;
+        public HttpStatusCode TransferStatus { get; set; } = HttpStatusCode.OK;
 
         public string? Query { get; private set; }
         public string? Fields { get; private set; }
@@ -31,6 +32,41 @@ namespace ProjectV.Core.Tests.Helpers.Stubs.Http
         public string? ContentType { get; private set; }
         public string? UploadedCsv { get; private set; }
         public int Requests { get; private set; }
+
+        public void ListFirstPage(string nextPageToken, string? name = null, string? mimeType = null)
+        {
+            _firstPage = name is null
+                ? JsonSerializer.Serialize(new { nextPageToken })
+                : JsonSerializer.Serialize(new
+                {
+                    nextPageToken,
+                    files = new[] { new { id = "first", name, mimeType } },
+                });
+        }
+
+        public void ListFiles(string name, string? mimeType, string otherName = "Film.ratings")
+        {
+            var listing = new
+            {
+                files = new[]
+                {
+                    new { id = "other", name = otherName, mimeType },
+                    new { id = "target", name, mimeType },
+                },
+            };
+            _listing = JsonSerializer.Serialize(listing);
+        }
+
+        public void FailListing(HttpStatusCode status, string message)
+        {
+            _listingStatus = status;
+            _listing = JsonSerializer.Serialize(new { error = new { code = (int) status, message } });
+        }
+
+        public void ReportIncompleteSearch()
+        {
+            _listing = """{"incompleteSearch":true,"files":[]}""";
+        }
 
         public ConfigurableHttpClient CreateHttpClient(CreateHttpClientArgs args)
         {
@@ -50,7 +86,7 @@ namespace ProjectV.Core.Tests.Helpers.Stubs.Http
                 Query = parameters["q"];
                 Fields = parameters["fields"];
                 PageToken = parameters["pageToken"];
-                return Requests == 1 && FirstPage is not null ? Json(FirstPage) : Json(Listing, ListingStatus);
+                return Requests == 1 && _firstPage is not null ? Json(_firstPage) : Json(_listing, _listingStatus);
             }
 
             if (request.Method == HttpMethod.Get &&

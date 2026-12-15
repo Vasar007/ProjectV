@@ -1,22 +1,11 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Reflection;
-using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Google.Apis.Drive.v3;
-using Google.Apis.Services;
-using ProjectV.Communication;
-using ProjectV.Core.Tests.Helpers.Stubs.Http;
+using ProjectV.Core.Tests.Helpers.GoogleDrive;
 using ProjectV.Core.Tests.TestCases;
-using ProjectV.IO.Input.File;
-using ProjectV.IO.Input.GoogleDrive;
-using ProjectV.IO.Output.GoogleDrive;
-using ProjectV.Models.Data;
-using ProjectV.Models.Internal;
 using ProjectV.Tests.Cases;
 using Xunit;
 
@@ -29,37 +18,17 @@ namespace ProjectV.Core.Tests.Scenarios
 
     [Collection(nameof(GoogleDriveTransferTests))]
     [Trait("Category", "Integration")]
-    public sealed class GoogleDriveTransferTests : IDisposable
+    public sealed class GoogleDriveTransferTests : GoogleDriveTransferTestBase
     {
         private const string Name = "Film.ratings.csv";
         private const string Title = "Solaris";
+        private const int Rating = 8;
         private const string SheetType = "application/vnd.google-apps.spreadsheet";
         private const string CsvType = "text/csv";
         private const string NextPage = "more";
 
-        // The shell sets the handler, but the public setter cannot restore a null value.
-        private static readonly PropertyInfo Handler = typeof(GlobalMessageHandler).GetProperty(
-            "MessageHandler",
-            BindingFlags.Static | BindingFlags.NonPublic
-        )!;
-
-        private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory();
-        private readonly string _variable = OperatingSystem.IsWindows() ? "TMP" : "TMPDIR";
-        private readonly string? _previousTemp;
-        private readonly object? _previousHandler = Handler.GetValue(null);
-
         public GoogleDriveTransferTests()
         {
-            _previousTemp = Environment.GetEnvironmentVariable(_variable);
-            GlobalMessageHandler.SetMessageHangler(new ConsoleMessageHandler(setUnicode: false));
-            Environment.SetEnvironmentVariable(_variable, _temp.FullName);
-        }
-
-        public void Dispose()
-        {
-            Environment.SetEnvironmentVariable(_variable, _previousTemp);
-            Handler.SetValue(null, _previousHandler);
-            _temp.Delete(recursive: true);
         }
 
         #region SaveResults Tests
@@ -69,26 +38,22 @@ namespace ProjectV.Core.Tests.Scenarios
         {
             // Arrange.
             const string name = @"../O'Brien\Film.ratings.csv";
-            FileInfo[] stagedFiles = [];
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(name + ".bak", CsvType),
-                OnUpload = () => stagedFiles = _temp.GetFiles("*", SearchOption.AllDirectories),
-            };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFiles(name + ".bak", CsvType);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), name);
 
             // Assert.
             saved.Should().BeTrue();
-            handler.Query.Should().Contain(@"'../O\'Brien\\Film.ratings.csv'");
-            handler.UploadMethod.Should().Be(HttpMethod.Post);
-            handler.UploadPath.Should().Be("/upload/drive/v3/files");
-            var staged = stagedFiles.Should().ContainSingle().Which;
-            staged.Directory!.Parent!.FullName.Should().Be(_temp.FullName);
-            AssertUpload(handler, name, CsvType);
+            Drive.Query.Should().Contain(@"'../O\'Brien\\Film.ratings.csv'");
+            Drive.UploadMethod.Should().Be(HttpMethod.Post);
+            Drive.UploadPath.Should().Be("/upload/drive/v3/files");
+            var staged = StagedFiles.Should().ContainSingle().Which;
+            staged.Directory!.Parent!.FullName.Should().Be(TempPath);
+            AssertUploadMetadata(name, CsvType);
+            Drive.ContentType.Should().Be(CsvType);
+            Drive.UploadedCsv.Should().Contain($"\"{Title}\",{Rating}");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
@@ -96,23 +61,21 @@ namespace ProjectV.Core.Tests.Scenarios
         {
             // Arrange.
             string existing = Name.ToUpperInvariant();
-            var handler = new StubDriveHandler
-            {
-                FirstPage = JsonSerializer.Serialize(new { nextPageToken = NextPage }),
-                Listing = CreateListing(existing, SheetType),
-            };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFirstPage(NextPage);
+            Drive.ListFiles(existing, SheetType);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
             saved.Should().BeTrue();
-            handler.UploadMethod.Should().Be(HttpMethod.Patch);
-            handler.PageToken.Should().Be(NextPage);
-            handler.UploadPath.Should().Be("/upload/drive/v3/files/target");
-            AssertUpload(handler, existing, SheetType);
+            Drive.UploadMethod.Should().Be(HttpMethod.Patch);
+            Drive.PageToken.Should().Be(NextPage);
+            Drive.UploadPath.Should().Be("/upload/drive/v3/files/target");
+            AssertUploadMetadata(existing, SheetType);
+            Drive.ContentType.Should().Be(CsvType);
+            Drive.UploadedCsv.Should().Contain($"\"{Title}\",{Rating}");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
@@ -120,159 +83,154 @@ namespace ProjectV.Core.Tests.Scenarios
         {
             // Arrange.
             const string name = "Ratings";
-            var handler = new StubDriveHandler { Listing = CreateListing(name, CsvType) };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFiles(name, CsvType);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), name);
 
             // Assert.
             saved.Should().BeTrue();
-            handler.UploadMethod.Should().Be(HttpMethod.Patch);
-            handler.UploadPath.Should().Be("/upload/drive/v3/files/target");
-            AssertUpload(handler, name, CsvType);
+            Drive.UploadMethod.Should().Be(HttpMethod.Patch);
+            Drive.UploadPath.Should().Be("/upload/drive/v3/files/target");
+            AssertUploadMetadata(name, CsvType);
+            Drive.ContentType.Should().Be(CsvType);
+            Drive.UploadedCsv.Should().Contain($"\"{Title}\",{Rating}");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_DuplicateNamesOnSamePage_RejectsBothFiles()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(Name, CsvType, otherName: Name),
-            };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFiles(Name, CsvType, otherName: Name);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            AssertNoUpload(handler, saved, requests: 1);
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(1);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_DuplicateNameOnNextPage_RejectsBothFiles()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                FirstPage = CreateFirstPage(),
-                Listing = CreateListing(Name.ToUpperInvariant(), CsvType),
-            };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFirstPage(NextPage, Name, CsvType);
+            Drive.ListFiles(Name.ToUpperInvariant(), CsvType);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            handler.PageToken.Should().Be(NextPage);
-            AssertNoUpload(handler, saved, requests: 2);
+            Drive.PageToken.Should().Be(NextPage);
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(2);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_ListFailsAfterMatch_DoesNotUpload()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                FirstPage = CreateFirstPage(),
-                ListingStatus = HttpStatusCode.BadRequest,
-                Listing = """{"error":{"code":400,"message":"Invalid page"}}""",
-            };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFirstPage(NextPage, Name, CsvType);
+            Drive.FailListing(HttpStatusCode.BadRequest, "Invalid page");
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            handler.PageToken.Should().Be(NextPage);
-            AssertNoUpload(handler, saved, requests: 2);
+            Drive.PageToken.Should().Be(NextPage);
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(2);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_IncompleteSearch_DoesNotCreateFile()
         {
             // Arrange.
-            var handler = new StubDriveHandler { Listing = """{"incompleteSearch":true,"files":[]}""" };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ReportIncompleteSearch();
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            AssertNoUpload(handler, saved, requests: 1);
-            handler.Fields.Should().Contain("incompleteSearch");
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(1);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
+            Drive.Fields.Should().Contain("incompleteSearch");
         }
 
         [Fact]
         public async Task SaveResults_UnknownTargetType_DoesNotReplaceContent()
         {
             // Arrange.
-            var handler = new StubDriveHandler { Listing = CreateListing(Name, mimeType: null) };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFiles(Name, mimeType: null);
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            AssertNoUpload(handler, saved, requests: 1);
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(1);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_PdfWithCsvName_DoesNotReplaceContent()
         {
             // Arrange.
-            var handler = new StubDriveHandler { Listing = CreateListing(Name, "application/pdf") };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.ListFiles(Name, "application/pdf");
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
-            AssertNoUpload(handler, saved, requests: 1);
+            saved.Should().BeFalse();
+            Drive.Requests.Should().Be(1);
+            AssertNoUpload(Name);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_UploadRejected_ReturnsFalseAndRemovesCsv()
         {
             // Arrange.
-            var handler = new StubDriveHandler { TransferStatus = HttpStatusCode.BadRequest };
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
+            Drive.TransferStatus = HttpStatusCode.BadRequest;
 
             // Act.
-            bool saved = await writer.SaveResults(CreateResults(), Name);
+            bool saved = await Writer.SaveResults(CreateResults(Title, Rating), Name);
 
             // Assert.
             saved.Should().BeFalse();
-            handler.UploadMethod.Should().Be(HttpMethod.Post);
-            AssertUpload(handler, Name, CsvType);
+            Drive.UploadMethod.Should().Be(HttpMethod.Post);
+            AssertUploadMetadata(Name, CsvType);
+            Drive.ContentType.Should().Be(CsvType);
+            Drive.UploadedCsv.Should().Contain($"\"{Title}\",{Rating}");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public async Task SaveResults_InvalidRow_RemovesPartialFileBeforeAnyRequest()
         {
             // Arrange.
-            var handler = new StubDriveHandler();
-            using var service = CreateService(handler);
-            var writer = new GoogleDriveWriter(service);
-            var results = CreateResults();
+            var results = CreateResults(Title, Rating);
             results[0][0] = null!;
 
             // Act.
-            bool saved = await writer.SaveResults(results, Name);
+            bool saved = await Writer.SaveResults(results, Name);
 
             // Assert.
             saved.Should().BeFalse();
-            handler.Requests.Should().Be(0);
-            AssertClean();
+            Drive.Requests.Should().Be(0);
+            TempEntries.Should().BeEmpty();
         }
 
         #endregion
@@ -284,105 +242,82 @@ namespace ProjectV.Core.Tests.Scenarios
         public void ReadThingNames_CsvWithoutCsvExtension_DownloadsAndParsesCsv(TestCase<string> name)
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(name.Value, CsvType),
-                Download = $"Thing Name\n\"{Title}\"\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(name.Value, CsvType);
+            Drive.Download = $"Thing Name\n\"{Title}\"\n";
 
             // Act.
-            string[] titles = reader.ReadThingNames(name.Value).ToArray();
+            string[] titles = Reader.ReadThingNames(name.Value).ToArray();
 
             // Assert.
-            AssertDownload(handler);
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
             titles.Should().Equal(Title);
-            AssertClean();
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_PdfWithCsvName_SkipsTheDownload()
         {
             // Arrange.
-            var handler = new StubDriveHandler { Listing = CreateListing(Name, "application/pdf") };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(Name, "application/pdf");
 
             // Act.
-            var titles = reader.ReadThingNames(Name).ToArray();
+            var titles = Reader.ReadThingNames(Name).ToArray();
 
             // Assert.
             titles.Should().BeEmpty();
-            handler.Requests.Should().Be(1);
-            AssertClean();
+            Drive.Requests.Should().Be(1);
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_PlainTextWithCsvName_UsesTextReader()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(Name, "text/plain"),
-                Download = $"Title\n{Title}\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(Name, "text/plain");
+            Drive.Download = $"Title\n{Title}\n";
 
             // Act.
-            string[] titles = reader.ReadThingNames(Name).ToArray();
+            string[] titles = Reader.ReadThingNames(Name).ToArray();
 
             // Assert.
             titles.Should().Equal(Title);
-            AssertDownload(handler);
-            AssertClean();
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_MissingType_UsesCsvExtension()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(Name, mimeType: null),
-                Download = $"Thing Name\n\"{Title}\"\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(Name, mimeType: null);
+            Drive.Download = $"Thing Name\n\"{Title}\"\n";
 
             // Act.
-            string[] titles = reader.ReadThingNames(Name).ToArray();
+            string[] titles = Reader.ReadThingNames(Name).ToArray();
 
             // Assert.
             titles.Should().Equal(Title);
-            AssertDownload(handler);
-            AssertClean();
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_CsvDownload_UsesNamedColumnAndCleansUpOnEarlyExit()
         {
             // Arrange.
-            string name = Path.Combine(_temp.FullName, Name);
             const string original = "Keep this file";
-            File.WriteAllText(name, original);
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(name, CsvType),
-                Download = $"Thing Name\n\"{Title}\"\nAnother film\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            string name = CreateLocalFile(Name, original);
+            Drive.ListFiles(name, CsvType);
+            Drive.Download = $"Thing Name\n\"{Title}\"\nAnother film\n";
 
             // Act.
-            string first = reader.ReadThingNames(name).First();
+            string first = Reader.ReadThingNames(name).First();
 
             // Assert.
             first.Should().Be(Title);
-            AssertDownload(handler);
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
             File.ReadAllText(name).Should().Be(original);
-            _temp.GetFileSystemInfos().Should().ContainSingle().Which.FullName.Should().Be(name);
+            TempEntries.Should().ContainSingle().Which.FullName.Should().Be(name);
         }
 
         [Fact]
@@ -390,139 +325,49 @@ namespace ProjectV.Core.Tests.Scenarios
         {
             // Arrange.
             const string sheet = "Ratings";
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(sheet, SheetType),
-                Download = $"Thing Name\n{Title}\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(sheet, SheetType);
+            Drive.Download = $"Thing Name\n{Title}\n";
 
             // Act.
-            string[] titles = reader.ReadThingNames(sheet).ToArray();
+            string[] titles = Reader.ReadThingNames(sheet).ToArray();
 
             // Assert.
             titles.Should().Equal(Title);
-            AssertExport(handler);
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target/export?").And.Contain("mimeType=text/csv");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_SpreadsheetWithoutHeader_RemovesExportAfterParserError()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(Name, SheetType),
-                Download = "\n",
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(Name, SheetType);
+            Drive.Download = "\n";
 
             // Act.
-            var read = () => reader.ReadThingNames(Name).ToArray();
+            var read = () => Reader.ReadThingNames(Name).ToArray();
 
             // Assert.
             read.Should().ThrowExactly<InvalidDataException>();
-            AssertExport(handler);
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target/export?").And.Contain("mimeType=text/csv");
+            TempEntries.Should().BeEmpty();
         }
 
         [Fact]
         public void ReadThingNames_DownloadRejected_ReturnsNoTitlesAndRemovesPartialFile()
         {
             // Arrange.
-            var handler = new StubDriveHandler
-            {
-                Listing = CreateListing(Name, CsvType),
-                TransferStatus = HttpStatusCode.BadRequest,
-            };
-            using var service = CreateService(handler);
-            var reader = new GoogleDriveReader(service, new SimpleFileReader());
+            Drive.ListFiles(Name, CsvType);
+            Drive.TransferStatus = HttpStatusCode.BadRequest;
 
             // Act.
-            string[] titles = reader.ReadThingNames(Name).ToArray();
+            string[] titles = Reader.ReadThingNames(Name).ToArray();
 
             // Assert.
-            handler.Requests.Should().Be(2);
-            AssertDownload(handler);
+            Drive.Requests.Should().Be(2);
+            Drive.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
             titles.Should().BeEmpty();
-            AssertClean();
-        }
-
-        #endregion
-
-        #region Helper Methods
-
-        private static DriveService CreateService(StubDriveHandler handler)
-        {
-            var initializer = new BaseClientService.Initializer
-            {
-                HttpClientFactory = handler,
-                GZipEnabled = false,
-            };
-            return new DriveService(initializer);
-        }
-
-        private static string CreateFirstPage()
-        {
-            return JsonSerializer.Serialize(new
-            {
-                nextPageToken = NextPage,
-                files = new[] { new { id = "first", name = Name, mimeType = CsvType } },
-            });
-        }
-
-        private static string CreateListing(string name, string? mimeType, string otherName = "Film.ratings")
-        {
-            var listing = new
-            {
-                files = new[]
-                {
-                    new { id = "other", name = otherName, mimeType },
-                    new { id = "target", name, mimeType },
-                },
-            };
-            return JsonSerializer.Serialize(listing);
-        }
-
-        private static RatingDataContainer[][] CreateResults()
-        {
-            var item = new BasicInfo(1, Title, 20, voteAverage: 5);
-            return [[new RatingDataContainer(item, 8, Guid.Empty)]];
-        }
-
-        private void AssertNoUpload(StubDriveHandler handler, bool saved, int requests)
-        {
-            saved.Should().BeFalse();
-            handler.Query.Should().Contain(Name);
-            handler.Requests.Should().Be(requests);
-            handler.UploadMethod.Should().BeNull();
-            handler.UploadedCsv.Should().BeNull();
-            AssertClean();
-        }
-
-        private void AssertUpload(StubDriveHandler handler, string name, string mimeType)
-        {
-            handler.Metadata.GetProperty("name").GetString().Should().Be(name);
-            handler.Metadata.GetProperty("mimeType").GetString().Should().Be(mimeType);
-            handler.ContentType.Should().Be(CsvType);
-            handler.UploadedCsv.Should().Contain($"\"{Title}\",8");
-            AssertClean();
-        }
-
-        private static void AssertDownload(StubDriveHandler handler)
-        {
-            handler.DownloadPath.Should().StartWith("/drive/v3/files/target?").And.Contain("alt=media");
-        }
-
-        private void AssertExport(StubDriveHandler handler)
-        {
-            handler.DownloadPath.Should().StartWith("/drive/v3/files/target/export?").And.Contain("mimeType=text/csv");
-            AssertClean();
-        }
-
-        private void AssertClean()
-        {
-            _temp.GetFileSystemInfos().Should().BeEmpty();
+            TempEntries.Should().BeEmpty();
         }
 
         #endregion
