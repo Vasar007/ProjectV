@@ -1,9 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
-using AwesomeAssertions;
 using WireMock.Matchers.Request;
 using WireMock.ResponseBuilders;
 using WireMock.Server;
@@ -30,30 +31,29 @@ namespace ProjectV.ContractTests
 
         public Uri Address { get; }
 
+        // A 404 for an unmatched request can also make an adapter return null.
+        public IEnumerable<int?> StatusCodes => _server.LogEntries.Select(entry => (int?) entry.ResponseMessage?.StatusCode);
+
+        public IEnumerable<string?> Paths => _server.LogEntries.Select(entry => entry.RequestMessage?.Path);
+
         private ContractServer(WireMockServer server)
         {
             _server = server;
             Address = new Uri(server.Url!);
 
             // Both the adapters and the SDKs parse English dates and numbers in the fixtures.
+            var proxy = new WebProxy(Address);
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-            HttpClient.DefaultProxy = new WebProxy(Address);
+            HttpClient.DefaultProxy = proxy;
         }
 
         public static ContractServer Start(IRequestMatcher request, string fixture)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
-            string body = File.ReadAllText(path);
             // A numeric loopback address keeps the temporary port off external interfaces.
             var server = WireMockServer.Start("http://127.0.0.1:0");
             try
             {
-                server.Given(request).RespondWith(
-                    Response.Create()
-                        .WithStatusCode(200)
-                        .WithHeader("Content-Type", "application/json; charset=utf-8")
-                        .WithBody(body)
-                );
+                AddResponse(server, request, fixture);
                 return new ContractServer(server);
             }
             catch
@@ -63,11 +63,26 @@ namespace ProjectV.ContractTests
             }
         }
 
-        public void AssertSingleMatch()
+        public void AddResponse(IRequestMatcher request, string fixture)
         {
-            // A 404 for an unmatched request can also make an adapter return null.
-            var entry = _server.LogEntries.Should().ContainSingle().Which;
-            entry.ResponseMessage!.StatusCode.Should().Be(200);
+            AddResponse(_server, request, fixture);
+        }
+
+        public int CountRequests(IRequestMatcher request)
+        {
+            return _server.FindLogEntries(request).Count();
+        }
+
+        private static void AddResponse(WireMockServer server, IRequestMatcher request, string fixture)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
+            string body = File.ReadAllText(path);
+            server.Given(request).RespondWith(
+                Response.Create()
+                    .WithStatusCode(200)
+                    .WithHeader("Content-Type", "application/json; charset=utf-8")
+                    .WithBody(body)
+            );
         }
 
         public void Dispose()

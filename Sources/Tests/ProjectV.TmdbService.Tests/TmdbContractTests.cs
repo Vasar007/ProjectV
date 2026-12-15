@@ -1,9 +1,8 @@
-﻿using System.Globalization;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
-using WireMock.RequestBuilders;
+using ProjectV.TmdbService.Tests.Helpers;
 using Xunit;
 
 namespace ProjectV.TmdbService.Tests
@@ -12,11 +11,11 @@ namespace ProjectV.TmdbService.Tests
     [Trait("Category", "Contract")]
     public sealed class TmdbContractTests
     {
-        private const string SearchPath = "/3/search/movie";
-
         public TmdbContractTests()
         {
         }
+
+        #region TrySearchMovieAsync Tests
 
         [Fact]
         public async Task TrySearchMovieAsync_MapsTheRequestedPageAndMovie()
@@ -25,21 +24,14 @@ namespace ProjectV.TmdbService.Tests
             const string title = "Synthetic Movie";
             const int pageNumber = 2;
             const int year = 2020;
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath(SearchPath)
-                    .WithParam("query", title)
-                    .WithParam("page", pageNumber.ToString(CultureInfo.InvariantCulture))
-                    .WithParam("year", year.ToString(CultureInfo.InvariantCulture)),
-                "search-movie-success.json"
-            );
-            using var client = CreateClient(server);
+            using var provider = TmdbFixture.ForSearch(title, "search-movie-success.json", pageNumber, year);
 
             // Act.
-            var page = await client.TrySearchMovieAsync(title, page: pageNumber, year: year)
+            var page = await provider.Client.TrySearchMovieAsync(title, page: pageNumber, year: year)
                 .WaitAsync(ContractServer.Timeout);
 
             // Assert.
-            server.AssertSingleMatch();
+            provider.Server.StatusCodes.Should().Equal(200);
             page.Should().NotBeNull();
             var movie = page!.Results.Should().ContainSingle().Which;
             using var scope = new AssertionScope();
@@ -60,17 +52,13 @@ namespace ProjectV.TmdbService.Tests
         {
             // Arrange.
             const string title = "missing";
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath(SearchPath).WithParam("query", title),
-                "search-movie-empty.json"
-            );
-            using var client = CreateClient(server);
+            using var provider = TmdbFixture.ForSearch(title, "search-movie-empty.json");
 
             // Act.
-            var page = await client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
+            var page = await provider.Client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
-            server.AssertSingleMatch();
+            provider.Server.StatusCodes.Should().Equal(200);
             page.Should().NotBeNull();
             using var scope = new AssertionScope();
             page!.Results.Should().BeEmpty();
@@ -79,37 +67,26 @@ namespace ProjectV.TmdbService.Tests
             page.TotalResults.Should().Be(0);
         }
 
+        #endregion
+
+        #region GetConfigAsync Tests
+
         [Fact]
         public async Task GetConfigAsync_MapsImageHostsAndDistinctSizeLists()
         {
             // Arrange.
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/3/configuration"),
-                "configuration-success.json"
-            );
-            using var client = CreateClient(server);
+            using var provider = TmdbFixture.ForConfiguration();
 
             // Act.
-            var images = await client.GetConfigAsync().WaitAsync(ContractServer.Timeout);
+            var images = await provider.Client.GetConfigAsync().WaitAsync(ContractServer.Timeout);
 
             // Assert.
-            server.AssertSingleMatch();
+            provider.Server.StatusCodes.Should().Equal(200);
             using var scope = new AssertionScope();
             images.BaseUrl.Should().Be("http://image.example.test/t/p/");
             images.SecureBaseUrl.Should().Be("https://image.example.test/t/p/");
             images.PosterSizes.Should().Equal("w92", "w154", "w185", "w342", "original");
             images.BackdropSizes.Should().Equal("w300", "w780", "original");
-        }
-
-        #region Helper Methods
-
-        private static TmdbClient CreateClient(ContractServer server)
-        {
-            return new TmdbClient(
-                apiKey: "test-key",
-                useSsl: false,
-                baseUrl: server.Address.Authority
-            );
         }
 
         #endregion
