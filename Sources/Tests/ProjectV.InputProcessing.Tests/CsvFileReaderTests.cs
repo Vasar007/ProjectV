@@ -63,13 +63,69 @@ namespace ProjectV.InputProcessing.Tests
             try
             {
                 CultureInfo.CurrentCulture = culture;
-                File.WriteAllText(path, "Status؛Thing Name\n؛\"Moon؛ Part 1\"\n");
+                File.WriteAllText(path, "Status؛Thing Name\n؛\"Moon؛ Part 1\"\n؛\n؛\"Moon؛ Part 1\"\nWatched؛Dune\n");
 
                 // Act.
                 var titles = reader.ReadThingNames(path).ToArray();
 
                 // Assert.
-                titles.Should().Equal("Moon؛ Part 1");
+                string[] expected = testCase.Value.FilterByStatus?["Moon؛ Part 1"] : ["Moon؛ Part 1", "Dune"];
+                titles.Should().Equal(expected);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_PreservesBlankLinesAndRejectsStrayQuotesWithARegionalSeparator()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: true);
+            var previousCulture = CultureInfo.CurrentCulture;
+            var culture = (CultureInfo) CultureInfo.InvariantCulture.Clone();
+            culture.TextInfo.ListSeparator = "؛";
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                File.WriteAllText(path, "Status؛Thing Name\n؛\"A\n\nB\"\n؛\"A\nB\"\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+                File.WriteAllText(path, "Status؛Thing Name\n؛Moon\"foo\n");
+                Action malformed = () => reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                titles.Should().Equal("A\n\nB", "A\nB");
+                malformed.Should().ThrowExactly<CsvHelper.CsvFormatException>();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_PreservesAQuotedSemicolonInARegionalFile()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: true);
+            var previousCulture = CultureInfo.CurrentCulture;
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                File.WriteAllText(path, "Status;Thing Name\n;\"Moon; Part 1\"\nWatched;Dune\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                titles.Should().Equal("Moon; Part 1");
             }
             finally
             {

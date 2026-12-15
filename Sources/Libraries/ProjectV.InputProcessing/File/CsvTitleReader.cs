@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using CsvHelper;
-using Microsoft.VisualBasic.FileIO;
 
 namespace ProjectV.IO.Input.File
 {
@@ -13,23 +12,19 @@ namespace ProjectV.IO.Input.File
         public static IEnumerable<string> Read(string path, string title, string? status = null)
         {
             string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
-            var titles = separator is [var value] && char.IsAscii(value)
-                ? ReadAscii(path, value, title, status)
-                : ReadRegional(path, separator, title, status);
-
-            return titles.Where(name => !string.IsNullOrEmpty(name)).Distinct();
+            return ReadTitles(path, separator, title, status).Where(name => !string.IsNullOrEmpty(name)).Distinct();
         }
 
-        private static IEnumerable<string> ReadAscii(string path, char separator, string title, string? status)
+        private static IEnumerable<string> ReadTitles(string path, string separator, string title, string? status)
         {
+            using var reader = OpenReader(path, separator, out char delimiter);
             var options = new CsvReaderOptions
             {
-                Separator = separator,
+                Separator = delimiter,
                 MalformedData = CsvMalformedDataHandling.Throw,
                 MissingField = CsvMissingFieldHandling.Throw,
             };
 
-            using var reader = new StreamReader(path);
             using var csv = CsvReader.Create(reader, options);
             if (csv.Headers.Count == 0)
             {
@@ -40,35 +35,35 @@ namespace ProjectV.IO.Input.File
             {
                 if (status is null || string.IsNullOrEmpty(csv.GetString(status)))
                 {
-                    yield return csv.GetString(title);
+                    string name = csv.GetString(title);
+                    yield return separator.Length == 1 && separator[0] == delimiter
+                        ? name
+                        : name.Replace(delimiter.ToString(), separator, StringComparison.Ordinal);
                 }
             }
         }
 
-        // CsvHelper accepts only single ASCII separators. Keep the regional format for other separators.
-        private static IEnumerable<string> ReadRegional(string path, string separator, string title, string? status)
+        private static TextReader OpenReader(string path, string separator, out char delimiter)
         {
-            using var parser = new TextFieldParser(path)
+            if (separator is [var value] && char.IsAscii(value))
             {
-                HasFieldsEnclosedInQuotes = true,
-                TrimWhiteSpace = false,
-            };
-            parser.SetDelimiters(separator);
-            var headers = parser.ReadFields() ?? throw new InvalidDataException("The CSV file has no header.");
-            int titleIndex = Array.IndexOf(headers, title);
-            int statusIndex = status is null ? -1 : Array.IndexOf(headers, status);
-            if (titleIndex < 0 || (status is not null && statusIndex < 0))
-            {
-                throw new InvalidDataException("The CSV file lacks a required column.");
+                delimiter = value;
+                return new StreamReader(path);
             }
 
-            while (parser.ReadFields() is { } fields)
+            // CsvHelper needs an ASCII delimiter. Use a character absent from the source
+            // so that quoted titles can recover the original separator without ambiguity.
+            string text = System.IO.File.ReadAllText(path);
+            foreach (char candidate in "\u001f\u001e\u001d\u001c\t")
             {
-                if (statusIndex < 0 || string.IsNullOrEmpty(fields[statusIndex]))
+                if (!text.Contains(candidate))
                 {
-                    yield return fields[titleIndex];
+                    delimiter = candidate;
+                    return new StringReader(text.Replace(separator, candidate.ToString(), StringComparison.Ordinal));
                 }
             }
+
+            throw new InvalidDataException("No unused delimiter is available for this CSV file.");
         }
     }
 }
