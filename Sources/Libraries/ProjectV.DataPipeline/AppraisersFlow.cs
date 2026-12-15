@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks.Dataflow;
 using Acolyte.Assertions;
 using Gridsum.DataflowEx;
@@ -43,7 +44,9 @@ namespace ProjectV.DataPipeline
                 hasAppraisers = true;
                 // Filter each copy so that every compatible appraiser receives the item.
                 var appraiserFlow = new TransformManyBlock<BasicInfo, RatingDataContainer>(
-                    info => appraiser.DataType.IsAssignableFrom(info.GetType())?[appraiser.Func(info)] : []
+                    info => appraiser.DataType.IsInstanceOfType(info)
+                        ? new[] { appraiser.Func(info) }
+                        : Array.Empty<RatingDataContainer>()
                 ).ToDataflow(DataflowOptions.Default);
 
                 _inputConsumer.LinkTo(appraiserFlow);
