@@ -84,10 +84,12 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
             return new StartJobParamsRequest
             {
                 ThingNames = ["First", "Second"],
-                Requirements = new ConfigRequirements([],
-                ["Tmdb"],
-                [],
-                []),
+                Requirements = new ConfigRequirements(
+                    input: [],
+                    services: ["Tmdb"],
+                    appraisals: [],
+                    output: []
+                ),
             };
         }
     }
