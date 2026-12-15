@@ -1,6 +1,8 @@
 ﻿using System.Net.Http;
 using Acolyte.Assertions;
 using Microsoft.Extensions.DependencyInjection;
+using Polly;
+using Polly.Extensions.Http;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.Net.Polly;
 
@@ -44,16 +46,12 @@ namespace ProjectV.Core.Net.Http
         /// Configures common project error policy for HTTP client.
         /// </summary>
         /// <param name="builder">The <see cref="IHttpClientBuilder" />.</param>
-        /// <param name="serviceOptions">The service options.</param>
+        /// <param name="options">The client options.</param>
         /// <returns>
         /// An <see cref="IHttpClientBuilder" /> that can be used to configure the client.
         /// </returns>
         /// <remarks>
-        /// Policies configured by AddTransientHttpErrorPolicy handle the following responses:
-        /// • Network failures (as <see cref="HttpRequestException" />)<br/>
-        /// • HTTP 5XX status codes (server errors)<br/>
-        /// • HTTP 408 status code (request timeout)<br/>
-        /// Or you can create custom policy and add it by AddPolicyHandler.
+        /// A job can start before its response fails. Job submissions opt out of both retry policies.
         /// </remarks>
         public static IHttpClientBuilder AddHttpErrorPoliciesWithOptions(
             this IHttpClientBuilder builder, HttpClientOptions options)
@@ -61,9 +59,13 @@ namespace ProjectV.Core.Net.Http
             builder.ThrowIfNull(nameof(builder));
             options.ThrowIfNull(nameof(options));
 
+            var transient = HttpPolicyExtensions.HandleTransientHttpError().WaitAndRetryWithOptionsAsync(options);
+            var timeout = PolicyCreator.WaitAndRetryWithOptionsOnTimeoutExceptionAsync(options);
+            var noRetry = Policy.NoOpAsync<HttpResponseMessage>();
+
             return builder
-                .AddTransientHttpErrorPolicy(policyBuilder => policyBuilder.WaitAndRetryWithOptionsAsync(options))
-                .AddPolicyHandler(PolicyCreator.WaitAndRetryWithOptionsOnTimeoutExceptionAsync(options));
+                .AddPolicyHandler(request => request.AllowsAutomaticRetries() ? transient : noRetry)
+                .AddPolicyHandler(request => request.AllowsAutomaticRetries() ? timeout : noRetry);
         }
     }
 }
