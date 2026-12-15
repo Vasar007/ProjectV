@@ -18,6 +18,8 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         {
         }
 
+        #region Post Tests
+
         [Fact]
         public async Task Post_StartCommand_SendsOneGreetingToTheOriginalChat()
         {
@@ -38,6 +40,22 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         }
 
         [Fact]
+        public async Task Post_TokenPathWithDefaultRouting_DoesNotSendAReply()
+        {
+            // Arrange.
+            using var content = JsonContent.Create(CreateStartCommand(34567));
+
+            // Act.
+            using var response = await Client.PostAsync(TelegramWebApplicationFactory.TokenPath, content);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            TelegramApi.Calls.Should().BeEmpty();
+            Logs.ContainsBotToken.Should().BeFalse();
+        }
+
+        [Fact]
         public async Task Post_MalformedJson_RejectsTheRequestWithoutCallingTelegram()
         {
             // Arrange.
@@ -51,5 +69,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             TelegramApi.Calls.Should().BeEmpty();
         }
+
+        #endregion
     }
 }

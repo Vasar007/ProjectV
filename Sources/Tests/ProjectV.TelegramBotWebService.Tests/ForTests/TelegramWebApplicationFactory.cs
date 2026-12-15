@@ -7,12 +7,20 @@ namespace ProjectV.TelegramBotWebService.Tests.ForTests
     internal sealed class TelegramWebApplicationFactory : TestWebApplicationFactory<Startup>
     {
         public const string UpdatePath = "/api/v1/Update";
+        public const string CustomUpdatePath = "/incoming/update";
 
-        public TelegramWebApplicationFactory(TelegramBotWebServiceWorkingMode workingMode)
+        public const string WebhookPrefix = "incoming/updates";
+        public static string TokenPath => $"/{WebhookPrefix}/{StubTelegramApi.BotToken}";
+
+        public TelegramWebApplicationFactory(
+            TelegramBotWebServiceWorkingMode workingMode,
+            bool useBotTokenInUrl = false)
         {
             Settings["TelegramBotWebServiceOptions:WorkingMode"] = workingMode.ToString();
             Settings["TelegramBotWebServiceOptions:Bot:Token"] = StubTelegramApi.BotToken;
-            Settings["TelegramBotWebServiceOptions:Bot:Webhook:UseBotTokenInUrl"] = "false";
+            Settings["TelegramBotWebServiceOptions:Bot:Webhook:Url"] = "https://localhost/";
+            Settings["TelegramBotWebServiceOptions:Bot:Webhook:BotApiUrl"] = WebhookPrefix;
+            Settings["TelegramBotWebServiceOptions:Bot:Webhook:UseBotTokenInUrl"] = useBotTokenInUrl.ToString();
         }
     }
 }
