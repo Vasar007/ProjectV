@@ -1,10 +1,6 @@
-﻿#pragma warning disable format // dotnet format fails indentation for switch :(
-
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using Acolyte.Linq;
 using Google.Apis.Download;
 using Google.Apis.Drive.v3;
 using ProjectV.IO.Input.File;
@@ -59,197 +55,62 @@ namespace ProjectV.IO.Input.GoogleDrive
         {
             if (string.IsNullOrEmpty(storageName))
             {
-                return new List<string>();
+                return Array.Empty<string>();
             }
 
-            // Get info from API, download file and read it.
-            // TODO: move query logic to separate class.
-            IList<GoogleDriveData.File> files = ListFiles(new GoogleDriveFilesListOptionalParams
-            { Q = $"name contains '{storageName}'" }).Files;
-
-            if (!files.IsNullOrEmpty())
-            {
-                foreach (GoogleDriveData.File file in files)
-                {
-                    if (string.Equals(storageName, file.Name,
-                                      StringComparison.InvariantCultureIgnoreCase))
-                    {
-                        return DownloadAndReadFile(storageName, file.Id);
-                    }
-                }
-            }
-            else
-            {
-                _logger.Info($"No files found. Tried to find \"{storageName}\".");
-            }
-
-            return Array.Empty<string>();
+            var file = FindFile(storageName);
+            return file is null ? Array.Empty<string>() : DownloadAndReadFile(file);
         }
 
         #endregion
 
-        /// <summary>
-        /// Separate callback which is used in response processing when progress changed.
-        /// </summary>
-        /// <param name="progress">Reports download progress.</param>
-        /// <param name="stream">Stream to save content from response.</param>
-        /// <param name="saveTo">Filename to save on local storage.</param>
-        /// <param name="mimeType">
-        /// MIME type which is used to get correct extension for file.
-        /// </param>
-        /// <exception cref="ArgumentOutOfRangeException">
-        /// <param name="progress">progress</param> has inconsistent value.
-        /// </exception>
-        private static void ProgressChanged_Callback(IDownloadProgress progress,
-            MemoryStream stream, string saveTo, string mimeType)
+        private IEnumerable<string> DownloadAndReadFile(GoogleDriveData.File file)
         {
-            switch (progress.Status)
+            bool export = file.MimeType == SpreadsheetMimeType;
+            bool csv = export || file.MimeType == CsvMimeType;
+            if (string.IsNullOrWhiteSpace(file.MimeType))
             {
-                case DownloadStatus.Downloading:
-                {
-                    _logger.Info($"Downloading: {progress.BytesDownloaded}");
-                    break;
-                }
+                export = !HasExtensionSafe(file.Name);
+                csv = export || file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (!csv && !string.Equals(file.MimeType, "text/plain", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.Warn("Drive input must be a spreadsheet, CSV or plain text.");
+                yield break;
+            }
 
-                case DownloadStatus.Completed:
-                {
-                    _logger.Info("Download completed.");
-                    if (string.IsNullOrEmpty(mimeType))
-                    {
-                        SaveStream(stream, saveTo);
-                    }
-                    else
-                    {
-                        SaveStream(stream, saveTo + GetExtension(mimeType));
-                    }
-                    break;
-                }
+            using var temp = TransferFile.TryCreate(csv);
+            if (temp is null || !TryDownloadFile(file.Id, temp.Filename, export))
+            {
+                yield break;
+            }
 
-                case DownloadStatus.Failed:
-                {
-                    _logger.Warn("Download failed.");
-                    break;
-                }
-
-                case DownloadStatus.NotStarted:
-                {
-                    break;
-                }
-
-                default:
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(progress), progress.Status,
-                        $"Not known status value: '{progress.Status.ToString()}'."
-                    );
-                }
+            foreach (string thingName in _localFileReader.ReadThingNames(temp.Filename))
+            {
+                yield return thingName;
             }
         }
 
-        /// <summary>
-        /// Downloads file from Google Drive.
-        /// </summary>
-        /// <param name="fileId">File ID to download. You can get it from Google Drive API.</param>
-        /// <param name="saveTo">Filename to save on local storage.</param>
-        private void DownloadFile(string fileId, string saveTo)
-        {
-            using var stream = new MemoryStream();
-
-            FilesResource.GetRequest request = GoogleDriveService.Files.Get(fileId);
-
-            // Add a handler which will be notified on progress changes.
-            // It will notify on each chunk download and when the
-            // download is completed or failed.
-            request.MediaDownloader.ProgressChanged +=
-                progress => ProgressChanged_Callback(progress, stream, saveTo, string.Empty);
-
-            // TODO: we can use async overload but need to make changes in inputters interface.
-            request.Download(stream);
-        }
-
-        /// <inheritdoc cref="DownloadFile" />
-        /// <param name="mimeType">
-        /// MIME type which is used to get correct extension for file.
-        /// </param>
-        private void ExportFile(string fileId, string saveTo, string mimeType)
-        {
-            using var stream = new MemoryStream();
-
-            FilesResource.ExportRequest request = GoogleDriveService.Files.Export(fileId, mimeType);
-
-            request.MediaDownloader.ProgressChanged +=
-                progress => ProgressChanged_Callback(progress, stream, saveTo, mimeType);
-
-            // TODO: we can use async overload but need to make changes in inputters interface.
-            request.Download(stream);
-        }
-
-        /// <summary>
-        /// Recognizes file extension and call appropriate downloading method. Then reads file with
-        /// <see cref="LocalFileReader" />.
-        /// </summary>
-        /// <param name="storageName">Storage name on the Google Drive with Things names.</param>
-        /// <param name="fileId">File ID which is used to download file from Google Drive.</param>
-        /// <returns>Enumeration of Things names as strings.</returns>
-        /// <remarks>
-        /// This method creates and deletes temporary file to store downloaded content.
-        /// </remarks>
-        private IEnumerable<string> DownloadAndReadFile(string storageName, string fileId)
-        {
-            string? downloadedFilename = null;
-            try
-            {
-                if (!TryDownloadFileSafe(storageName, fileId, out downloadedFilename))
-                {
-                    yield break;
-                }
-
-                foreach (string thingName in _localFileReader.ReadThingNames(downloadedFilename))
-                {
-                    yield return thingName;
-                }
-            }
-            finally
-            {
-                if (!string.IsNullOrEmpty(downloadedFilename))
-                {
-                    DeleteFileSafe(downloadedFilename);
-                }
-            }
-        }
-
-        private bool TryDownloadFileSafe(string storageName, string fileId,
-            [MaybeNullWhen(false)] out string downloadedFilename)
+        private bool TryDownloadFile(string fileId, string filename, bool export)
         {
             try
             {
-                // Get temporary file name but remove extension because file reading logic depends
-                // on extension.
-                string tempFilename = Path.GetTempFileName();
-                string tempFilepath = Path.Combine(
-                    Path.GetDirectoryName(tempFilename)!,
-                    Path.GetFileNameWithoutExtension(tempFilename)
-                );
+                using var stream = new FileStream(filename, FileMode.CreateNew, FileAccess.Write);
+                IDownloadProgress result = export
+                    ? GoogleDriveService.Files.Export(fileId, CsvMimeType).DownloadWithStatus(stream)
+                    : GoogleDriveService.Files.Get(fileId).DownloadWithStatus(stream);
 
-                if (HasExtensionSafe(storageName))
+                if (result.Status == DownloadStatus.Completed)
                 {
-                    DownloadFile(fileId, tempFilepath);
-                }
-                else
-                {
-                    const string mimeType = "text/csv";
-                    ExportFile(fileId, tempFilepath, mimeType);
-                    tempFilepath += GetExtension(mimeType);
+                    return true;
                 }
 
-                downloadedFilename = tempFilepath;
-                return true;
+                _logger.Warn(result.Exception, "Drive download failed.");
+                return false;
             }
             catch (Exception ex)
             {
-                _logger.Warn(ex, "An error occurred during downloading and reading file.");
-
-                downloadedFilename = null;
+                _logger.Warn(ex, "Could not download the Drive file.");
                 return false;
             }
         }

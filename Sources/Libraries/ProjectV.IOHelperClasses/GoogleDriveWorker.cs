@@ -56,6 +56,90 @@ namespace ProjectV.IO
             GoogleDriveService = driveService.ThrowIfNull(nameof(driveService));
         }
 
+        protected const string SpreadsheetMimeType = "application/vnd.google-apps.spreadsheet";
+        protected const string CsvMimeType = "text/csv";
+
+        /// <summary>
+        /// The local reader selects a parser by extension. Keep Drive names out of local paths.
+        /// </summary>
+        protected sealed class TransferFile : IDisposable
+        {
+            private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("ProjectV-");
+
+            public string Filename { get; }
+
+            private TransferFile(bool csv)
+            {
+                Filename = Path.Combine(_directory.FullName, csv ? "transfer.csv" : "transfer.txt");
+            }
+
+            public static TransferFile? TryCreate(bool csv)
+            {
+                try
+                {
+                    return new TransferFile(csv);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.Warn(ex, "Could not create a temporary Drive folder.");
+                    return null;
+                }
+            }
+
+            public void Dispose()
+            {
+                try
+                {
+                    File.Delete(Filename);
+                    _directory.Delete();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.Warn(ex, "Could not remove the temporary Drive file.");
+                }
+            }
+        }
+
+        protected GoogleDriveData.File? FindFile(string name)
+        {
+            string escaped = name.Replace("\\", "\\\\").Replace("'", "\\'");
+            var options = new GoogleDriveFilesListOptionalParams
+            {
+                Q = $"name contains '{escaped}' and trashed = false",
+                Fields = "nextPageToken,incompleteSearch,files(id,name,mimeType)",
+            };
+
+            GoogleDriveData.File? match = null;
+            do
+            {
+                var page = ListFiles(options);
+                if (page.IncompleteSearch == true)
+                {
+                    throw new InvalidOperationException("Drive returned an incomplete file list.");
+                }
+
+                foreach (var file in page.Files ?? [])
+                {
+                    if (!string.Equals(name, file.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (match is not null)
+                    {
+                        throw new InvalidOperationException("More than one Drive file has this name.");
+                    }
+
+                    match = file;
+                }
+
+                options.PageToken = page.NextPageToken;
+            }
+            while (!string.IsNullOrEmpty(options.PageToken));
+
+            return match;
+        }
+
         /// <summary>
         /// Using reflection to apply optional parameters to the request.  
         /// </summary>
