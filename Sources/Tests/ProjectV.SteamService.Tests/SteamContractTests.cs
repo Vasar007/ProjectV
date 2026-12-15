@@ -1,17 +1,18 @@
 ﻿using System;
 using System.Globalization;
-using System.Reflection;
+using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
 using ProjectV.SteamService.Models;
+using ProjectV.SteamService.Tests.Helpers.Stubs.Http;
 using ProjectV.SteamService.Tests.TestCases;
 using ProjectV.Tests.Cases;
 using WireMock.RequestBuilders;
 using Xunit;
-using SteamSdk = SteamWebApiLib.SteamApiClient;
 
 namespace ProjectV.SteamService.Tests
 {
@@ -29,18 +30,18 @@ namespace ProjectV.SteamService.Tests
         public async Task GetAppListAsync_MapsEachAppIdToItsName()
         {
             // Arrange.
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/ISteamApps/GetAppList/v0002/"),
-                "app-list-success.json"
-            );
-            using var client = CreateClient(server);
+            string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "app-list-success.json");
+            string body = await File.ReadAllTextAsync(path);
+            var handler = new StubSteamCatalogHandler((_, _) => StubSteamCatalogHandler.Page(body));
+            using var transport = new HttpClient(handler);
+            using var client = new SteamApiClient("test-key", transport);
             using var timeout = new CancellationTokenSource(ContractServer.Timeout);
 
             // Act.
             var apps = await client.GetAppListAsync(timeout.Token);
 
             // Assert.
-            server.AssertSingleMatch();
+            handler.Requests.Should().ContainSingle();
             apps.Results.Should().SatisfyRespectively(
                 app => AssertApp(app, 730, "Synthetic Game Alpha"),
                 app => AssertApp(app, 570, "Synthetic Game Beta"),
@@ -124,26 +125,14 @@ namespace ProjectV.SteamService.Tests
 
         private static SteamApiClient CreateClient(ContractServer server)
         {
-            // The wrapper creates its own SDK client and exposes no endpoint settings.
-            const string clientField = "_steamApiClient";
-            const string apiKey = "test-key";
-            var field = typeof(SteamApiClient).GetField(
-                clientField,
-                BindingFlags.NonPublic | BindingFlags.Instance
-            ) ?? throw new MissingFieldException(nameof(SteamApiClient), clientField);
-
-            var client = new SteamApiClient(apiKey);
-            using var original = (SteamSdk) field.GetValue(client)!;
             string authority = server.Address.GetLeftPart(UriPartial.Authority);
-            var local = new SteamSdk(new SteamWebApiLib.SteamApiConfig
+            return new SteamApiClient(new SteamWebApiLib.SteamApiConfig
             {
-                ApiKey = apiKey,
+                ApiKey = "test-key",
                 SteamPoweredBaseUrl = authority,
                 SteamStoreBaseUrl = authority,
                 RetryAttempts = 0,
             });
-            field.SetValue(client, local);
-            return client;
         }
 
         #endregion

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -8,7 +9,6 @@ using ProjectV.SteamService.Mappers;
 using ProjectV.SteamService.Models;
 using SteamWebApiLib;
 using SteamWebApiLib.Models.AppDetails;
-using SteamWebApiLib.Models.BriefInfo;
 
 namespace ProjectV.SteamService
 {
@@ -19,11 +19,8 @@ namespace ProjectV.SteamService
         /// </summary>
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<SteamApiClient>();
 
-        /// <summary>
-        /// Helper class to transform raw DTO objects to concrete object without extra data.
-        /// </summary>
-        private readonly IDataMapper<SteamAppBriefInfoList, SteamBriefInfoContainer>
-            _containerMapper = new DataMapperSteamContainer();
+        private static readonly HttpClient SharedCatalogClient = new(SteamCatalog.CreateHandler());
+        internal HttpClient CatalogClient { get; }
 
         /// <summary>
         /// Helper class to transform raw DTO objects to concrete object without extra data.
@@ -40,24 +37,29 @@ namespace ProjectV.SteamService
         public string ApiKey { get; }
 
 
-        public SteamApiClient(string apiKey)
-        {
-            ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
-
-            _steamApiClient = new SteamWebApiLib.SteamApiClient(
+        public SteamApiClient(string apiKey, HttpClient? catalogClient = null)
+            : this(
                 new SteamApiConfig
                 {
-                    ApiKey = apiKey
-                }
-            );
+                    ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey)),
+                    SteamStoreBaseUrl = "https://store.steampowered.com",
+                },
+                catalogClient
+            )
+        {
         }
 
-        public async Task<SteamBriefInfoContainer> GetAppListAsync(
+        internal SteamApiClient(SteamApiConfig config, HttpClient? catalogClient = null)
+        {
+            ApiKey = config.ApiKey;
+            CatalogClient = catalogClient ?? SharedCatalogClient;
+            _steamApiClient = new SteamWebApiLib.SteamApiClient(config);
+        }
+
+        public Task<SteamBriefInfoContainer> GetAppListAsync(
             CancellationToken token = default)
         {
-            SteamAppBriefInfoList steamAppsList = await _steamApiClient.GetAppListAsync(token);
-
-            return _containerMapper.Transform(steamAppsList);
+            return SteamCatalog.LoadAsync(CatalogClient, ApiKey, token);
         }
 
         public async Task<SteamGameInfo?> TryGetSteamAppAsync(int appId,

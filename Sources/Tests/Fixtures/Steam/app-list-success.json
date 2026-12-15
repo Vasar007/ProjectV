@@ -1,5 +1,5 @@
 {
-  "applist": {
+  "response": {
     "apps": [
       { "appid": 730, "name": "Synthetic Game Alpha" },
       { "appid": 570, "name": "Synthetic Game Beta" },
