@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.Executors.Tests.Helpers.Generators.Jobs;
 using ProjectV.Models.Internal.Jobs;
 using Xunit;
 
@@ -81,8 +82,7 @@ namespace ProjectV.Executors.Tests
 
         private static JobInfo CreateJob()
         {
-            var id = JobId.Wrap(Guid.Parse("71ebaac3-ff81-42b9-af2f-ef1112c53241"));
-            return new JobInfo(id, "Ratings", state: 0, result: 0, config: "<job />");
+            return JobInfoGenerator.Instance.CreateJob();
         }
 
         #endregion

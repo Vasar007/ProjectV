@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Xml.Linq;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.Appraisers;
 using ProjectV.Core.Tests.Helpers.Generators.Shells;
+using ProjectV.Core.Tests.Helpers.Shells;
 using ProjectV.Core.Tests.Helpers.Stubs.Crawlers;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
@@ -98,7 +98,7 @@ namespace ProjectV.Core.Tests
         public void CreateBuilderDirector_DefersMissingHandlerValidationUntilBuild()
         {
             // Arrange.
-            var director = Shell.CreateBuilderDirector(CreateConfiguration());
+            var director = Shell.CreateBuilderDirector(ShellConfiguration.Empty);
 
             // Act.
             Action act = () => director.MakeShell();
@@ -141,12 +141,7 @@ namespace ProjectV.Core.Tests
 
         private static StubCrawler CreateCrawler()
         {
-            return new StubCrawler();
-        }
-
-        private static XDocument CreateConfiguration()
-        {
-            return XDocument.Parse("<Root><ShellConfig /></Root>");
+            return ShellDataGenerator.Instance.CreateCrawler();
         }
 
         #endregion

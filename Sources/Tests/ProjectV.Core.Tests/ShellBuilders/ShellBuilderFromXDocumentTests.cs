@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using AwesomeAssertions;
 using ProjectV.Appraisers;
 using ProjectV.Core.ShellBuilders;
+using ProjectV.Core.Tests.Helpers.Shells;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
@@ -40,7 +41,7 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void BuildMessageHandler_MissingElement_NamesTheRequiredSetting()
         {
             // Arrange.
-            var builder = CreateBuilder(CreateConfiguration());
+            var builder = CreateBuilder(ShellConfiguration.ManagersOnly);
 
             // Act.
             Action build = builder.BuildMessageHandler;
@@ -53,7 +54,7 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void GetResult_BeforeBuild_RequiresTheInputManager()
         {
             // Arrange.
-            var builder = CreateBuilder(CreateConfiguration());
+            var builder = CreateBuilder(ShellConfiguration.ManagersOnly);
 
             // Act.
             Action act = () => builder.GetResult();
@@ -70,7 +71,7 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void Reset_DiscardsEachManagerFromThePreviousBuild(string omittedManager)
         {
             // Arrange.
-            var builder = CreateBuilder(CreateConfiguration());
+            var builder = CreateBuilder(ShellConfiguration.ManagersOnly);
             var steps = new Dictionary<string, Action>
             {
                 [nameof(InputManager)] = builder.BuildInputManager,
@@ -106,18 +107,6 @@ namespace ProjectV.Core.Tests.ShellBuilders
         private static ShellBuilderFromXDocument CreateBuilder(XDocument configuration)
         {
             return new ShellBuilderFromXDocument(configuration);
-        }
-
-        private static XDocument CreateConfiguration()
-        {
-            var shell = new XElement(
-                "ShellConfig",
-                new XElement("InputManager", new XAttribute("DefaultInStorageName", "source.csv")),
-                new XElement("CrawlersManager", new XAttribute("CrawlersOutputFlag", true)),
-                new XElement("AppraisersManager", new XAttribute("AppraisersOutputFlag", false)),
-                new XElement("OutputManager", new XAttribute("DefaultOutStorageName", "ratings.csv"))
-            );
-            return new XDocument(new XElement("ConfigurationXml", shell));
         }
 
         #endregion
