@@ -1,6 +1,6 @@
 ﻿using System;
-using System.Runtime.Loader;
 using AwesomeAssertions;
+using ProjectV.Core.Tests.Helpers.Configuration;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Configuration
@@ -25,30 +25,14 @@ namespace ProjectV.Core.Tests.Configuration
         public void GetValueOrDefault_ReadsProcessValuesOnlyOnUnix()
         {
             // Arrange.
-            const string name = "ProjectV";
             const string key = "SyntheticProcessOption";
-            var previous = Environment.GetEnvironmentVariable(name);
-            // The parser caches its first read. Isolate that cache from other tests.
-            var context = new AssemblyLoadContext(null, isCollectible: true);
-            try
-            {
-                Environment.SetEnvironmentVariable(name, $"{key}=43");
-                var parser = typeof(EnvironmentVariablesParser);
-                var assembly = context.LoadFromAssemblyPath(parser.Assembly.Location);
-                var method = assembly.GetType(parser.FullName!)!.GetMethod(nameof(EnvironmentVariablesParser.GetValueOrDefault))!;
-                var read = method.MakeGenericMethod(typeof(int)).CreateDelegate<Func<string, int, int>>();
+            using var parser = new ProcessParserScope($"{key}=43");
 
-                // Act.
-                int value = read(key, -1);
+            // Act.
+            int value = parser.GetValueOrDefault(key, -1);
 
-                // Assert.
-                value.Should().Be(OperatingSystem.IsWindows() ? -1 : 43);
-            }
-            finally
-            {
-                Environment.SetEnvironmentVariable(name, previous);
-                context.Unload();
-            }
+            // Assert.
+            value.Should().Be(OperatingSystem.IsWindows() ? -1 : 43);
         }
     }
 }
