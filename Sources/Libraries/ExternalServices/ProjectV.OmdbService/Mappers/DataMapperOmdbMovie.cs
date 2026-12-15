@@ -17,15 +17,35 @@ namespace ProjectV.OmdbService.Mappers
 
         public OmdbMovieInfo Transform(Item dataObject)
         {
-            int thingId = int.Parse(dataObject.ImdbId[2..]);
-            int voteCount = int.Parse(dataObject.ImdbVotes, NumberStyles.AllowThousands);
-            double voteAverage = double.Parse(dataObject.ImdbRating);
-            var releaseDate = DateTime.Parse(dataObject.Released);
+            return TryTransform(dataObject) ?? throw new FormatException("Invalid OMDb movie data.");
+        }
 
-            int metascore = string.Equals(dataObject.Metascore, "N/A",
-                                          StringComparison.OrdinalIgnoreCase)
-                ? 0
-                : int.Parse(dataObject.Metascore);
+        #endregion
+
+        internal static OmdbMovieInfo? TryTransform(Item dataObject)
+        {
+            var culture = CultureInfo.InvariantCulture;
+            if (string.IsNullOrWhiteSpace(dataObject.Title) || dataObject.Genre is null ||
+                dataObject.ImdbId is not { Length: > 2 } ||
+                !int.TryParse(dataObject.ImdbId.AsSpan(2), NumberStyles.None, culture, out int thingId))
+            {
+                return null;
+            }
+
+            if (!int.TryParse(dataObject.ImdbVotes, NumberStyles.AllowThousands, culture, out int voteCount) ||
+                !double.TryParse(dataObject.ImdbRating, NumberStyles.AllowDecimalPoint, culture, out double voteAverage) ||
+                !double.IsFinite(voteAverage) ||
+                !DateTime.TryParseExact(dataObject.Released, "d MMM yyyy", culture, DateTimeStyles.None, out var releaseDate))
+            {
+                return null;
+            }
+
+            int metascore = 0;
+            if (!string.Equals(dataObject.Metascore, "N/A", StringComparison.OrdinalIgnoreCase) &&
+                !int.TryParse(dataObject.Metascore, NumberStyles.None, culture, out metascore))
+            {
+                return null;
+            }
 
             IReadOnlyList<string> genreIds = dataObject.Genre
                 .Split(',')
@@ -45,7 +65,5 @@ namespace ProjectV.OmdbService.Mappers
                 posterPath: dataObject.Poster
             );
         }
-
-        #endregion
     }
 }
