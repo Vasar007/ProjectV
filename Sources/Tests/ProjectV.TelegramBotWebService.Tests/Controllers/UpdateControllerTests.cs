@@ -20,11 +20,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Controllers
             // Arrange.
             const long chatId = 8753120;
             const string text = "sample message";
-            using var content = JsonContent.Create(new
-            {
-                update_id = 37,
-                message = new { message_id = 12, chat = new { id = chatId, type = "private" }, text }
-            });
+            using var content = CreateMessageContent(chatId, text);
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.UpdatePath, content);

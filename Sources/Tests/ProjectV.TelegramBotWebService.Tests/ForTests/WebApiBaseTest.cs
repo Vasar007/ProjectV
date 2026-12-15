@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.Testing;
+﻿using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProjectV.TelegramBotWebService.Options;
@@ -27,5 +28,14 @@ namespace ProjectV.TelegramBotWebService.Tests.ForTests
                 }
             };
         }
+
+        #region Helper Methods
+
+        protected static JsonContent CreateMessageContent(long chatId, string text)
+        {
+            return JsonContent.Create(new TelegramMessage(chatId, text).ToUpdate(updateId: 37));
+        }
+
+        #endregion
     }
 }

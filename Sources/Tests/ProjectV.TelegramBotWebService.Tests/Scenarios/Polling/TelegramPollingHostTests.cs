@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure;
 using Xunit;
 
@@ -14,7 +13,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Polling
         private const long ChatId = 78321;
 
         public TelegramPollingHostTests()
-            : base(TelegramBotWebServiceWorkingMode.PollingViaHostedService, [CreateStartCommand(ChatId)])
+            : base(TelegramScenario.Polling(ChatId, "/start"))
         {
         }
 

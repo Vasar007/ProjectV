@@ -16,6 +16,7 @@ namespace ProjectV.TelegramBotWebService.Tests.ForTests
             TelegramBotWebServiceWorkingMode workingMode,
             bool useBotTokenInUrl = false)
         {
+            Settings["ProjectVServiceOptions:HttpClient:ShouldDisposeHttpClient"] = "true";
             Settings["TelegramBotWebServiceOptions:WorkingMode"] = workingMode.ToString();
             Settings["TelegramBotWebServiceOptions:Bot:Token"] = StubTelegramApi.BotToken;
             Settings["TelegramBotWebServiceOptions:Bot:Webhook:Url"] = "https://localhost/";
