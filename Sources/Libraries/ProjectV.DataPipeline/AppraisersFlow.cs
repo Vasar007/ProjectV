@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading.Tasks.Dataflow;
 using Acolyte.Assertions;
 using Gridsum.DataflowEx;
@@ -38,34 +37,26 @@ namespace ProjectV.DataPipeline
 
         private void InitFlow(IEnumerable<Funcotype> appraisers)
         {
-            var usedTypes = new Dictionary<Type, DataBroadcaster<BasicInfo>>();
+            var hasAppraisers = false;
             foreach (Funcotype appraiser in appraisers)
             {
-                if (!usedTypes.TryGetValue(appraiser.DataType, out var broadcaster))
-                {
-                    broadcaster = new DataBroadcaster<BasicInfo>(
-                        crawlersData => crawlersData, DataflowOptions.Default
-                    );
+                hasAppraisers = true;
+                // Filter each copy so that every compatible appraiser receives the item.
+                var appraiserFlow = new TransformManyBlock<BasicInfo, RatingDataContainer>(
+                    info => appraiser.DataType.IsAssignableFrom(info.GetType())?[appraiser.Func(info)] : []
+                ).ToDataflow(DataflowOptions.Default);
 
-                    usedTypes.Add(appraiser.DataType, broadcaster);
-                    _inputConsumer.TransformAndLink(
-                        broadcaster,
-                        info => info,
-                        info => info.GetType().IsAssignableFrom(appraiser.DataType)
-                    );
-                    RegisterChild(broadcaster);
-                }
-
-                Dataflow<BasicInfo, RatingDataContainer> appraiserFlow = DataflowUtils.FromDelegate(
-                    appraiser.Func, DataflowOptions.Default
-                );
-
-
-                broadcaster.LinkTo(appraiserFlow);
+                _inputConsumer.LinkTo(appraiserFlow);
                 appraiserFlow.LinkTo(_resultConsumer);
 
                 _resultConsumer.RegisterDependency(appraiserFlow);
                 RegisterChild(appraiserFlow);
+            }
+
+            if (!hasAppraisers)
+            {
+                _inputConsumer.LinkLeftToNull();
+                _resultConsumer.RegisterDependency(_inputConsumer);
             }
 
             RegisterChild(_inputConsumer);
