@@ -39,11 +39,11 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Webhooks
         public async Task<AsyncDisposableAction> SetWebhookAsync(
             CancellationToken cancellationToken)
         {
-            _logger.Info($"Try to set webhook for Telegram API to {FullWebhookUrl}");
+            _logger.Info("Setting the Telegram webhook.");
 
             if (!string.IsNullOrWhiteSpace(BotCertificatePath))
             {
-                _logger.Info($"Trying to upload certificate additionally: [{BotCertificatePath}].");
+                _logger.Info("Uploading the webhook certificate.");
 
                 using var certificateFile = System.IO.File.OpenRead(BotCertificatePath);
                 var certificate = new InputFileStream(certificateFile);
@@ -61,12 +61,12 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Webhooks
 
         public async Task DeleteWebhookAsync(CancellationToken cancellationToken)
         {
-            _logger.Info($"Try to delete webhook for Telegram API.");
+            _logger.Info("Deleting the Telegram webhook.");
             var info = await _botService.GetWebhookInfoAsync(cancellationToken);
 
             if (string.IsNullOrEmpty(info.Url))
             {
-                _logger.Info("Webhook for Telegram API wasn't set, no need to delete.");
+                _logger.Info("There is no Telegram webhook to delete.");
                 return;
             }
 
@@ -74,7 +74,7 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Webhooks
                 dropPendingUpdates: DropPendingUpdatesOnDelete,
                 cancellationToken: cancellationToken
             );
-            _logger.Info($"Webhook [{info.Url}] for Telegram API was deleted.");
+            _logger.Info("Deleted the Telegram webhook.");
         }
 
         #endregion

@@ -23,6 +23,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         public List<JsonElement> Replies { get; } = new();
         public Action<JsonElement>? OnReply { get; init; }
         public JsonElement WebhookDeletion { get; private set; }
+        public Uri? WebhookAddress { get; private set; }
 
         public Task<CancellationToken> NextPoll => _nextPoll.Task;
 
@@ -42,10 +43,20 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         {
             string method = request.RequestUri!.Segments[^1];
             Calls.Add(method);
+            if (method == "getWebhookInfo")
+            {
+                return Respond(new { url = WebhookAddress, has_custom_certificate = false, pending_update_count = 0 });
+            }
+
             var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
             switch (method)
             {
+                case "setWebhook":
+                    WebhookAddress = new Uri(body.GetProperty("url").GetString()!);
+                    return Respond(true);
+
                 case "deleteWebhook":
+                    WebhookAddress = null;
                     WebhookDeletion = body;
                     return Respond(true);
 

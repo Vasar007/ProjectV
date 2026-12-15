@@ -1,13 +1,16 @@
-﻿using Acolyte.Assertions;
+﻿using System;
+using System.Threading.Tasks;
+using Acolyte.Assertions;
 using Acolyte.Common.Monads;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ProjectV.CommonWebApi.Controllers.Extensions;
 using ProjectV.CommonWebApi.Middleware.Extensions;
 using ProjectV.CommonWebApi.Models.Options;
 using ProjectV.CommonWebApi.Service.Extensions;
@@ -16,7 +19,6 @@ using ProjectV.CommonWebApi.Service.Setup.Factories;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.DependencyInjection;
 using ProjectV.Core.Services.Clients;
-using ProjectV.Logging;
 using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.v1.Controllers;
 using ProjectV.TelegramBotWebService.v1.Domain;
@@ -36,11 +38,6 @@ namespace ProjectV.TelegramBotWebService
 {
     public sealed class Startup
     {
-        /// <summary>
-        /// Logger instance for current class.
-        /// </summary>
-        private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<Startup>();
-
         public IConfiguration Configuration { get; }
 
 
@@ -81,8 +78,14 @@ namespace ProjectV.TelegramBotWebService
                 .Configure<TelegramBotWebServiceOptions>(botWebServiceSecion)
                 .Configure<UserServiceOptions>(Configuration.GetSection(nameof(UserServiceOptions)));
 
-            // Add hosted service as background activities depending on the set working mode.
             var botWebServiceOptions = botWebServiceSecion.GetChecked<TelegramBotWebServiceOptions>();
+            // Delayed updates can still carry a token after the webhook URL changes.
+            services.AddLogging(logging =>
+            {
+                logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
+                logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+            });
+
             services
                 .ApplyIf(
                     botWebServiceOptions.IsMode(TelegramBotWebServiceWorkingMode.WebhookViaHostedService),
@@ -134,44 +137,56 @@ namespace ProjectV.TelegramBotWebService
             app.ConfigureCustomExceptionMiddleware();
             app.UseHttpsRedirection();
 
-            app.UseRouting();
+            ConfigureRouting(app);
             app.UseCors();
             app.UseAuthentication();
             app.UseAuthorization();
 
-            app.UseEndpoints(endpoints =>
-            {
-                ConfigureCustomBotEndpoint(app, endpoints);
-                endpoints.MapControllers();
-            });
+            app.UseEndpoints(endpoints => endpoints.MapControllers());
         }
 
-        private static void ConfigureCustomBotEndpoint(IApplicationBuilder app,
-            IEndpointRouteBuilder endpoints)
+        private static void ConfigureRouting(IApplicationBuilder app)
         {
-            // See note in TelegramBotWebServiceOptions.ConstructWebhookUrlWithBotToken method.
-            var wrappedOptions = app.ApplicationServices
-                .GetRequiredService<IOptions<TelegramBotWebServiceOptions>>();
-            var botOptions = wrappedOptions.Value;
-            if (!botOptions.Bot.Webhook.UseBotTokenInUrl)
+            var options = app.ApplicationServices.GetRequiredService<IOptions<TelegramBotWebServiceOptions>>().Value;
+            var controllerPath = new PathString("/api/v1/update");
+            var webhookPath = new PathString("/" + options.GetServiceApiUrl());
+            var useToken = options.Bot.Webhook.UseBotTokenInUrl;
+            if (!useToken && webhookPath == controllerPath)
             {
-                _logger.Info("Using default mapping for controllers.");
+                app.UseRouting();
                 return;
             }
 
-            var pattern = botOptions.GetServiceApiUrl();
-            var controller = ControllerExtensions.GetControllerNameFromType<UpdateController>();
-            _logger.Info($"Configuring custom endpoint for {controller} controller: [{pattern}].");
-
-            endpoints.MapControllerRoute(
-                name: "tgwebhook",
-                pattern: pattern,
-                new
+            // Keep the public path out of route metadata and Swagger.
+            var comparison = useToken ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            var matchedWebhook = new object();
+            app.Use((context, next) =>
+            {
+                if (HttpMethods.IsPost(context.Request.Method) && context.Request.Path.Equals(webhookPath, comparison))
                 {
-                    controller,
-                    action = nameof(UpdateController.Post)
+                    context.Items[matchedWebhook] = true;
+                    context.Request.Path = controllerPath;
                 }
-            );
+
+                return next(context);
+            });
+
+            app.UseRouting();
+
+            // Block direct posts to every MVC alias of the update action.
+            app.Use((context, next) =>
+            {
+                var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+                if (action?.ControllerTypeInfo == typeof(UpdateController) &&
+                    action.ActionName == nameof(UpdateController.Post) &&
+                    !context.Items.ContainsKey(matchedWebhook))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return Task.CompletedTask;
+                }
+
+                return next(context);
+            });
         }
     }
 }
