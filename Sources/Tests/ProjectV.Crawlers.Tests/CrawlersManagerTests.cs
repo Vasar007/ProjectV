@@ -1,13 +1,12 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Dataflow;
 using Acolyte.Exceptions;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.Crawlers.Tests.Helpers;
+using ProjectV.Crawlers.Tests.Helpers.Generators.Crawlers;
 using ProjectV.Crawlers.Tests.Helpers.Stubs.Crawlers;
-using ProjectV.Models.Data;
 using Xunit;
 
 namespace ProjectV.Crawlers.Tests
@@ -29,7 +28,7 @@ namespace ProjectV.Crawlers.Tests
         public void Registration_RejectsNullCrawlers()
         {
             // Arrange.
-            using var manager = new CrawlersManager(outputResults: false);
+            using var manager = CreateManager();
             var actions = new List<Action>
             {
                 () => manager.Add(item: null!),
@@ -47,7 +46,7 @@ namespace ProjectV.Crawlers.Tests
         public void Remove_RegisteredCrawler_ReturnsTrueOnlyOnTheFirstCall()
         {
             // Arrange.
-            using var manager = new CrawlersManager(outputResults: false);
+            using var manager = CreateManager();
             using var crawler = CreateCrawler(id: 1);
             manager.Add(crawler);
 
@@ -65,7 +64,7 @@ namespace ProjectV.Crawlers.Tests
         public void Dispose_ReleasesOnlyRegisteredCrawlersAndOnlyOnce()
         {
             // Arrange.
-            var manager = new CrawlersManager(outputResults: false);
+            var manager = CreateManager();
             var retained = CreateCrawler(1);
             using var removed = CreateCrawler(2);
             manager.Add(retained);
@@ -104,18 +103,16 @@ namespace ProjectV.Crawlers.Tests
             manager.Add(removed);
             manager.Add(last);
             manager.Remove(removed);
-            var received = new ConcurrentBag<int>();
-            var sink = new ActionBlock<BasicInfo>(item => received.Add(item.ThingId));
 
             // Act.
             var flow = manager.CreateFlow();
-            using var link = flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
+            using var results = new CrawlerResults(flow.OutputBlock);
             await flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
-            await sink.Completion.WaitAsync(Timeout);
+            await results.Completion.WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
-            received.Should().BeEquivalentTo(new[] { firstId, lastId });
+            results.ThingIds.Should().BeEquivalentTo(new[] { firstId, lastId });
             first.OutputResults.Should().Be(outputResults);
             last.OutputResults.Should().Be(outputResults);
             removed.OutputResults.Should().BeNull();
@@ -126,8 +123,8 @@ namespace ProjectV.Crawlers.Tests
         {
             // Arrange.
             var failure = new InvalidOperationException("The crawler cannot start the search.");
-            using var manager = new CrawlersManager(outputResults: false);
-            manager.Add(new StubFailingCrawler(failure, failDuringEnumeration: false));
+            using var manager = CreateManager();
+            manager.Add(CreateFailingCrawler(failure, failDuringEnumeration: false));
             var flow = manager.CreateFlow();
             var process = () => flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
 
@@ -141,8 +138,8 @@ namespace ProjectV.Crawlers.Tests
         {
             // Arrange.
             var failure = new InvalidOperationException("The crawler cannot read the first result.");
-            using var manager = new CrawlersManager(outputResults: false);
-            manager.Add(new StubFailingCrawler(failure, failDuringEnumeration: true));
+            using var manager = CreateManager();
+            manager.Add(CreateFailingCrawler(failure, failDuringEnumeration: true));
             var flow = manager.CreateFlow();
             var process = () => flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
 
@@ -157,9 +154,19 @@ namespace ProjectV.Crawlers.Tests
 
         #region Helper Methods
 
+        private static CrawlersManager CreateManager()
+        {
+            return TestCrawlersCreator.CreateManager();
+        }
+
         private static StubCrawler CreateCrawler(int id)
         {
-            return new StubCrawler($"Crawler {id}", new BasicInfo(id, MovieTitle, 50, 8.25));
+            return TestCrawlersCreator.CreateCrawler(id, MovieTitle);
+        }
+
+        private static StubFailingCrawler CreateFailingCrawler(Exception failure, bool failDuringEnumeration)
+        {
+            return TestCrawlersCreator.CreateFailingCrawler(failure, failDuringEnumeration);
         }
 
         #endregion

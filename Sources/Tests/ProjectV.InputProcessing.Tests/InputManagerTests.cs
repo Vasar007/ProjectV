@@ -1,10 +1,9 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Dataflow;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.InputProcessing.Tests.Helpers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Input.WebService;
 using Xunit;
@@ -112,18 +111,16 @@ namespace ProjectV.InputProcessing.Tests
             manager.Add(second);
             manager.Add(removed);
             manager.Remove(removed);
-            var received = new ConcurrentBag<string>();
-            var sink = new ActionBlock<string>(received.Add);
 
             // Act.
             var flow = manager.CreateFlow("catalog");
-            using var link = flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
+            using var results = new InputTitles(flow.OutputBlock);
             await flow.ProcessAsync(new[] { storageName }).WaitAsync(Timeout);
-            await sink.Completion.WaitAsync(Timeout);
+            await results.Completion.WaitAsync(Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
-            received.Should().BeEquivalentTo(new[] { repeatedTitle, shortestAcceptedTitle, secondInputTitle });
+            results.Titles.Should().BeEquivalentTo(new[] { repeatedTitle, shortestAcceptedTitle, secondInputTitle });
             first.StorageName.Should().Be(storageName);
             second.StorageName.Should().Be(storageName);
             removed.StorageName.Should().BeEmpty();
