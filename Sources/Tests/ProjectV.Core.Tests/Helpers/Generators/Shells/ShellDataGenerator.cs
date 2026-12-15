@@ -1,5 +1,7 @@
 ﻿using System;
 using ProjectV.Appraisers;
+using ProjectV.Core.Tests.Helpers.Stubs.Crawlers;
+using ProjectV.Core.Tests.Helpers.Stubs.ShellBuilders;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
@@ -36,6 +38,16 @@ namespace ProjectV.Core.Tests.Helpers.Generators.Shells
         public InputManager CreateInputManager()
         {
             return new InputManager("input");
+        }
+
+        public StubShellBuilder CreateBuilder()
+        {
+            return new StubShellBuilder(CreateShell());
+        }
+
+        public StubCrawler CreateCrawler()
+        {
+            return new StubCrawler();
         }
 
         public CrawlersManager CreateCrawlersManager()

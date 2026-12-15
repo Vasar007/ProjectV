@@ -33,8 +33,8 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void ChangeShellBuilder_RejectsNullAndKeepsTheOriginalBuilder()
         {
             // Arrange.
-            using var shell = CreateShell();
-            var director = CreateDirector(CreateBuilder(shell));
+            using var original = CreateBuilder();
+            var director = CreateDirector(original);
             var actions = new List<Action> { () => director.ChangeShellBuilder(null!) };
 
             // Act & Assert.
@@ -43,7 +43,7 @@ namespace ProjectV.Core.Tests.ShellBuilders
                 act.Should().ThrowExactly<ArgumentNullException>().WithParameterName("newBuilder");
             }
 
-            director.MakeShell().Should().BeSameAs(shell);
+            director.MakeShell().Should().BeSameAs(original.Result);
         }
 
         [Theory]
@@ -52,10 +52,8 @@ namespace ProjectV.Core.Tests.ShellBuilders
         public void MakeShell_RunsEachStepInOrderOnTheActiveBuilder(bool replace)
         {
             // Arrange.
-            using var first = CreateShell();
-            using var second = CreateShell();
-            var original = CreateBuilder(first);
-            var replacement = CreateBuilder(second);
+            using var original = CreateBuilder();
+            using var replacement = CreateBuilder();
             var director = CreateDirector(original);
             if (replace)
             {
@@ -67,9 +65,9 @@ namespace ProjectV.Core.Tests.ShellBuilders
 
             // Assert.
             using var scope = new AssertionScope();
-            result.Should().BeSameAs(replace ? second : first);
             var active = replace ? replacement : original;
             var inactive = replace ? original : replacement;
+            result.Should().BeSameAs(active.Result);
             inactive.Calls.Should().BeEmpty();
             active.Calls.Should().Equal(
                 nameof(IShellBuilder.Reset),
@@ -84,19 +82,14 @@ namespace ProjectV.Core.Tests.ShellBuilders
 
         #region Helper Methods
 
+        private static StubShellBuilder CreateBuilder()
+        {
+            return ShellDataGenerator.Instance.CreateBuilder();
+        }
+
         private static ShellBuilderDirector CreateDirector(IShellBuilder builder)
         {
             return new ShellBuilderDirector(builder);
-        }
-
-        private static StubShellBuilder CreateBuilder(Shell shell)
-        {
-            return new StubShellBuilder(shell);
-        }
-
-        private static Shell CreateShell()
-        {
-            return ShellDataGenerator.Instance.CreateShell();
         }
 
         #endregion

@@ -1,17 +1,17 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using ProjectV.Core.ShellBuilders;
 
 namespace ProjectV.Core.Tests.Helpers.Stubs.ShellBuilders
 {
-    internal sealed class StubShellBuilder : IShellBuilder
+    internal sealed class StubShellBuilder : IShellBuilder, IDisposable
     {
-        private readonly Shell _result;
-
+        public Shell Result { get; }
         public List<string> Calls { get; } = new();
 
         public StubShellBuilder(Shell result)
         {
-            _result = result;
+            Result = result;
         }
 
         public void Reset()
@@ -47,7 +47,12 @@ namespace ProjectV.Core.Tests.Helpers.Stubs.ShellBuilders
         public Shell GetResult()
         {
             Calls.Add(nameof(GetResult));
-            return _result;
+            return Result;
+        }
+
+        public void Dispose()
+        {
+            Result.Dispose();
         }
     }
 }
