@@ -6,6 +6,7 @@ using NLog;
 using NLog.Config;
 using NLog.Targets;
 using NLog.Targets.Wrappers;
+using ProjectV.Core.Tests.Helpers.Logging;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Logging
@@ -25,17 +26,16 @@ namespace ProjectV.Core.Tests.Logging
             // Arrange.
             const string firstLine = "First line";
             const string secondLine = "Second line";
-            var path = Path.Combine(AppContext.BaseDirectory, "NLog.config");
-            using var factory = new LogFactory();
+            using var log = new ApplicationLogScope();
 
             // Act.
-            var configuration = new XmlLoggingConfiguration(path, factory);
-            factory.Configuration = configuration;
-            var logger = factory.GetLogger(nameof(NLogConfigurationTests));
+            var configuration = new XmlLoggingConfiguration(log.ConfigurationPath, log.Factory);
+            log.Factory.Configuration = configuration;
+            var logger = log.Factory.GetLogger(nameof(NLogConfigurationTests));
             var logEvent = new LogEventInfo(LogLevel.Debug, logger.Name, $"{firstLine}\n{secondLine}");
 
             // Assert.
-            factory.ThrowConfigExceptions.Should().BeTrue();
+            log.Factory.ThrowConfigExceptions.Should().BeTrue();
             logger.IsDebugEnabled.Should().BeTrue();
             logger.IsTraceEnabled.Should().BeFalse();
             var rule = configuration.LoggingRules.Should().ContainSingle().Which;
@@ -51,10 +51,9 @@ namespace ProjectV.Core.Tests.Logging
         public void Render_FileName_UsesThePlatformDataDirectoryAndEventDate()
         {
             // Arrange.
-            var path = Path.Combine(AppContext.BaseDirectory, "NLog.config");
-            using var factory = new LogFactory();
-            var configuration = new XmlLoggingConfiguration(path, factory);
-            factory.Configuration = configuration;
+            using var log = new ApplicationLogScope();
+            var configuration = new XmlLoggingConfiguration(log.ConfigurationPath, log.Factory);
+            log.Factory.Configuration = configuration;
             var file = configuration.AllTargets.OfType<FileTarget>().Single();
             var logEvent = new LogEventInfo
             {
