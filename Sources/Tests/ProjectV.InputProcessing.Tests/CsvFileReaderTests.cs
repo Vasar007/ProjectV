@@ -69,7 +69,9 @@ namespace ProjectV.InputProcessing.Tests
                 var titles = reader.ReadThingNames(path).ToArray();
 
                 // Assert.
-                string[] expected = testCase.Value.FilterByStatus?["Moon؛ Part 1"] : ["Moon؛ Part 1", "Dune"];
+                var expected = testCase.Value.FilterByStatus
+                    ? new[] { "Moon؛ Part 1" }
+                    : new[] { "Moon؛ Part 1", "Dune" };
                 titles.Should().Equal(expected);
             }
             finally
@@ -126,6 +128,38 @@ namespace ProjectV.InputProcessing.Tests
 
                 // Assert.
                 titles.Should().Equal("Moon; Part 1");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Theory]
+        [ClassData(typeof(CsvTitleSelectionCases))]
+        public void ReadThingNames_AcceptsCommaAndRegionalHeaders(TestCase<CsvTitleSelection> testCase)
+        {
+            // Arrange.
+            var selection = testCase.Value;
+            var reader = CreateReader(selection.FilterByStatus);
+            var previousCulture = CultureInfo.CurrentCulture;
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+
+                // Act.
+                var comma = reader.ReadThingNames(path).ToArray();
+                File.WriteAllText(path, "\"Notes;\noptional\",Status,Thing Name\nOK,,Arrival\n");
+                var quotedHeader = reader.ReadThingNames(path).ToArray();
+                File.WriteAllText(path, "Status;Thing Name\n;\"Moon, Part 1\"\n;Dune\n");
+                var regional = reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                comma.Should().Equal(selection.ExpectedTitles);
+                quotedHeader.Should().Equal("Arrival");
+                regional.Should().Equal("Moon, Part 1", "Dune");
             }
             finally
             {

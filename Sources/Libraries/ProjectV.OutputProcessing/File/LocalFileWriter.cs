@@ -88,8 +88,8 @@ namespace ProjectV.IO.Output.File
                 Dictionary<string, IList<double>> converted = ConvertResultsToDict(results);
                 engine.WriteNexts(converted.Select(result => new OuputFileData
                 {
-                    thingName = $"\"{result.Key}\"", // Escape Thing names.
-                    ratingValue = result.Value
+                    thingName = '"' + result.Key.Replace("\"", "\"\"") + '"',
+                    ratingValue = result.Value,
                 }));
             }
             return true;

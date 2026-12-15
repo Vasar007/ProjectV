@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using FileHelpers;
 
@@ -25,8 +26,8 @@ namespace ProjectV.IO.Output.File
         /// <inheritdoc />
         public override object StringToField(string from)
         {
-            var values = from.Split(_separator).ToList();
-            return values.ConvertAll(double.Parse);
+            var values = from.Split(_separator);
+            return values.Select(value => double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture)).ToList();
         }
 
         /// <inheritdoc />
@@ -34,7 +35,8 @@ namespace ProjectV.IO.Output.File
         {
             if (fieldValue is IList<double> value)
             {
-                return string.Join(_separator + " ", value);
+                var scores = value.Select(score => score.ToString(CultureInfo.InvariantCulture));
+                return string.Join(_separator + " ", scores);
             }
 
             throw new ArgumentException($"Object value is not a {nameof(IList<double>)}",
