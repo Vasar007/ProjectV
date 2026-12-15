@@ -21,7 +21,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Users
         public DatabaseUserInfoServiceTests(PostgresFixture fixture)
             : base(fixture)
         {
-            _users = new DatabaseUserInfoService(Context, new DataAccessLayerMapper());
+            _users = new DatabaseUserInfoService(Context, Mapper);
         }
 
         [Fact]
