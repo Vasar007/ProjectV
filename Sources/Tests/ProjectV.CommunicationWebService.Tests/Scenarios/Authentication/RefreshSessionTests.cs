@@ -1,21 +1,11 @@
 ﻿using System;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using ProjectV.CommonWebApi.Authorization.Tokens.Services;
-using ProjectV.CommonWebApi.Authorization.Users.Services;
-using ProjectV.CommonWebApi.Models.Options;
 using ProjectV.CommunicationWebService.Tests.ForTests;
-using ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Authentication;
 using ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure;
-using ProjectV.DataAccessLayer.Services.Tokens;
-using ProjectV.DataAccessLayer.Services.Users;
-using ProjectV.Models.Authorization.Tokens;
 using ProjectV.Models.Users;
 using ProjectV.Models.WebServices.Requests;
 using ProjectV.Models.WebServices.Responses;
@@ -23,13 +13,9 @@ using Xunit;
 
 namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
 {
-    public sealed class RefreshSessionTests : ScenarioBaseTest
+    public sealed class RefreshSessionTests : RefreshSessionScenarioBaseTest
     {
-        private IRefreshTokenInfoService Tokens => Factory.Services.GetRequiredService<IRefreshTokenInfoService>();
-        private IUserInfoService Users => Factory.Services.GetRequiredService<IUserInfoService>();
-
         public RefreshSessionTests()
-            : base(allowSignup: true)
         {
         }
 
@@ -38,12 +24,13 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
         {
             // Arrange.
             var userId = await RegisterUserAsync();
-            var options = Factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
+            var options = Lifetimes;
 
             // Act.
-            var login = await SignInAsync();
+            using var response = await LoginAsync(AccountPassword);
 
             // Assert.
+            var login = await ReadTokensAsync(response);
             var stored = await GetStoredTokenAsync(userId);
             var expectedExpiry = stored.CreationTimeUtc.Add(options.RefreshTokenExpirationTimeout);
             stored.ExpiryDateUtc.Should().Be(expectedExpiry);
@@ -60,9 +47,10 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var original = await GetStoredTokenAsync(userId);
 
             // Act.
-            var second = await SignInAsync();
+            using var response = await LoginAsync(AccountPassword);
 
             // Assert.
+            var second = await ReadTokensAsync(response);
             var current = await GetStoredTokenAsync(userId);
             current.Id.Should().NotBe(original.Id);
             (await Tokens.FindByIdAsync(original.Id) is null).Should().BeTrue();
@@ -79,7 +67,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var userId = await RegisterUserAsync();
             await SignInAsync();
             var original = await GetStoredTokenAsync(userId);
-            using var tokens = CreateTokenService(EvictOnDeleteAsync);
+            using var tokens = CreateTokenServiceWithEviction();
             var users = CreateUserService(tokens);
             var request = new LoginRequest { UserName = AccountName, Password = AccountPassword };
 
@@ -99,7 +87,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var original = await SignInAsync();
-            using var tokens = CreateTokenService(_ => Task.FromResult(0));
+            using var tokens = CreateTokenServiceWithFailedDelete();
 
             // Act.
             var replacement = await tokens.GenerateTokensAsync(userId);
@@ -116,7 +104,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
-            using var tokens = CreateTokenService(EvictOnDeleteAsync);
+            using var tokens = CreateTokenServiceWithEviction();
             var request = new RefreshTokenRequest { UserId = userId.Value, RefreshToken = login.RefreshToken.Token };
 
             // Act.
@@ -146,12 +134,14 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Act.
             using var next = await RefreshAsync(userId, replacement);
             var current = await ReadTokensAsync(next);
-            Authorize(current);
+            Authorize(current.AccessToken.Token);
             using var logout = await CommunicationApi.LogoutAsync(Client);
 
             // Assert.
             logout.StatusCode.Should().Be(HttpStatusCode.OK);
-            await AssertRevokedAsync(userId, current);
+            await AssertNoStoredSessionAsync(userId);
+            using var logoutReplay = await RefreshAsync(userId, current);
+            await AssertNotFoundAsync(logoutReplay);
             var fresh = await SignInAsync();
             using var renewed = await RefreshAsync(userId, fresh);
             await ReadTokensAsync(renewed);
@@ -164,7 +154,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
             var original = await GetStoredTokenAsync(userId);
-            Authorize(login);
+            Authorize(login.AccessToken.Token);
 
             // Act.
             using var response = await CommunicationApi.LogoutAsync(Client);
@@ -172,7 +162,9 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Assert.
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await Tokens.FindByIdAsync(original.Id) is null).Should().BeTrue();
-            await AssertRevokedAsync(userId, login);
+            await AssertNoStoredSessionAsync(userId);
+            using var replay = await RefreshAsync(userId, login);
+            await AssertNotFoundAsync(replay);
         }
 
         [Fact]
@@ -181,19 +173,19 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var first = await SignInAsync();
-            Authorize(first);
+            Authorize(first.AccessToken.Token);
             using var logout = await CommunicationApi.LogoutAsync(Client);
             logout.StatusCode.Should().Be(HttpStatusCode.OK);
-            Client.DefaultRequestHeaders.Authorization = null;
+            Authorize(null);
             var second = await SignInAsync();
-            Authorize(first);
+            Authorize(first.AccessToken.Token);
 
             // Act.
             using var retry = await CommunicationApi.LogoutAsync(Client);
 
             // Assert.
             retry.StatusCode.Should().Be(HttpStatusCode.OK);
-            Client.DefaultRequestHeaders.Authorization = null;
+            Authorize(null);
             using var refresh = await RefreshAsync(userId, second);
             await ReadTokensAsync(refresh);
         }
@@ -206,14 +198,16 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var login = await SignInAsync();
             using var refresh = await RefreshAsync(userId, login);
             var replacement = await ReadTokensAsync(refresh);
-            Authorize(login);
+            Authorize(login.AccessToken.Token);
 
             // Act.
             using var logout = await CommunicationApi.LogoutAsync(Client);
 
             // Assert.
             logout.StatusCode.Should().Be(HttpStatusCode.OK);
-            await AssertRevokedAsync(userId, replacement);
+            await AssertNoStoredSessionAsync(userId);
+            using var replacementReplay = await RefreshAsync(userId, replacement);
+            await AssertNotFoundAsync(replacementReplay);
         }
 
         [Fact]
@@ -223,7 +217,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
             var sessionId = (await GetStoredTokenAsync(userId)).SessionId;
-            using var tokens = CreateTokenService(EvictOnDeleteAsync);
+            using var tokens = CreateTokenServiceWithEviction();
             var users = CreateUserService(tokens);
 
             // Act.
@@ -231,7 +225,9 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
 
             // Assert.
             result.Success.Should().BeTrue();
-            await AssertRevokedAsync(userId, login);
+            await AssertNoStoredSessionAsync(userId);
+            using var replay = await RefreshAsync(userId, login);
+            await AssertNotFoundAsync(replay);
         }
 
         [Fact]
@@ -244,7 +240,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var otherId = await RegisterUserAsync(otherName);
             var otherLogin = await SignInAsync(otherName);
             var otherToken = await GetStoredTokenAsync(otherId);
-            Authorize(login);
+            Authorize(login.AccessToken.Token);
 
             // Act.
             using var logout = await CommunicationApi.LogoutAsync(Client);
@@ -253,9 +249,11 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Assert.
             logout.StatusCode.Should().Be(HttpStatusCode.OK);
             repeated.StatusCode.Should().Be(HttpStatusCode.OK);
-            await AssertRevokedAsync(userId, login);
+            await AssertNoStoredSessionAsync(userId);
+            using var replay = await RefreshAsync(userId, login);
+            await AssertNotFoundAsync(replay);
             (await GetStoredTokenAsync(otherId)).Id.Should().Be(otherToken.Id);
-            Client.DefaultRequestHeaders.Authorization = null;
+            Authorize(null);
             using var refresh = await RefreshAsync(otherId, otherLogin);
             await ReadTokensAsync(refresh);
             (await GetStoredTokenAsync(otherId)).Id.Should().NotBe(otherToken.Id);
@@ -267,7 +265,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
-            var service = Factory.Services.GetRequiredService<ITokenService>();
+            var service = TokenService;
 
             // Act.
             var deleted = await service.DeleteRefreshTokenAsync(userId);
@@ -276,7 +274,9 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Assert.
             deleted.Should().BeTrue();
             repeated.Should().BeFalse();
-            await AssertRevokedAsync(userId, login);
+            await AssertNoStoredSessionAsync(userId);
+            using var replay = await RefreshAsync(userId, login);
+            await AssertNotFoundAsync(replay);
         }
 
         [Fact]
@@ -348,7 +348,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
-            Authorize(login);
+            Authorize(login.AccessToken.Token);
             (await Users.DeleteAsync(userId)).Should().Be(1);
 
             // Act.
@@ -368,18 +368,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
             var stored = await GetStoredTokenAsync(userId);
-            var expired = new RefreshTokenInfo(
-                stored.Id,
-                stored.UserId,
-                stored.TokenHash,
-                stored.TokenSalt,
-                stored.CreationTimeUtc,
-                stored.CreationTimeUtc
-            )
-            {
-                SessionId = stored.SessionId,
-            };
-            (await Tokens.UpdateAsync(expired)).Should().Be(1);
+            await ExpireAsync(stored);
 
             // Act.
             using var response = await RefreshAsync(userId, login);
@@ -419,7 +408,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var login = await SignInAsync();
 
             // Act.
-            var responses = await Task.WhenAll(RefreshAsync(userId, login), RefreshAsync(userId, login));
+            var responses = await AwaitResponsesAsync(RefreshAsync(userId, login), RefreshAsync(userId, login));
             using var first = responses[0];
             using var second = responses[1];
 
@@ -434,12 +423,12 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
         public void TokenService_DifferentRequestScopes_ShareTheSameInstance()
         {
             // Arrange.
-            using var first = Factory.Services.CreateScope();
-            using var second = Factory.Services.CreateScope();
+            using var first = CreateRequestScope();
+            using var second = CreateRequestScope();
 
             // Act.
-            var firstService = first.ServiceProvider.GetRequiredService<ITokenService>();
-            var secondService = second.ServiceProvider.GetRequiredService<ITokenService>();
+            var firstService = ResolveTokenService(first);
+            var secondService = ResolveTokenService(second);
 
             // Assert.
             secondService.Should().BeSameAs(firstService);
@@ -453,31 +442,32 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             var login = await SignInAsync();
             var sessionId = (await GetStoredTokenAsync(userId)).SessionId;
             var request = new RefreshTokenRequest { UserId = userId.Value, RefreshToken = login.RefreshToken.Token };
-            var deleting = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var resume = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var timeout = TimeSpan.FromSeconds(10);
-            using var tokens = CreateTokenService(async id =>
-            {
-                deleting.TrySetResult(true);
-                await resume.Task.WaitAsync(timeout);
-                return await Tokens.DeleteAsync(id);
-            });
+            using var tokens = PauseTokenDeletion(timeout, out var deletion);
             var users = CreateUserService(tokens);
 
             // Act.
             var refresh = tokens.RefreshTokensAsync(request);
-            await deleting.Task.WaitAsync(timeout);
-            var logout = users.LogoutAsync(userId, sessionId);
-            var logoutWaited = !logout.IsCompleted;
-            resume.SetResult(true);
-            var replacement = await refresh.WaitAsync(timeout);
-            var result = await logout.WaitAsync(timeout);
+            Task<LogoutResponse> logout;
+            bool logoutWaited;
+            using (deletion)
+            {
+                await deletion.Started.WaitAsync(timeout);
+                logout = users.LogoutAsync(userId, sessionId);
+                logoutWaited = !logout.IsCompleted;
+            }
+
+            await Task.WhenAll(refresh, logout).WaitAsync(timeout);
+            var replacement = await refresh;
+            var result = await logout;
 
             // Assert.
             logoutWaited.Should().BeTrue();
             replacement.Success.Should().BeTrue();
             result.Success.Should().BeTrue();
-            await AssertRevokedAsync(userId, replacement);
+            await AssertNoStoredSessionAsync(userId);
+            using var replacementReplay = await RefreshAsync(userId, replacement);
+            await AssertNotFoundAsync(replacementReplay);
         }
 
         [Fact]
@@ -486,20 +476,24 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             // Arrange.
             var userId = await RegisterUserAsync();
             var login = await SignInAsync();
-            Authorize(login);
+            Authorize(login.AccessToken.Token);
 
             // Act.
-            var responses = await Task.WhenAll(RefreshAsync(userId, login), CommunicationApi.LogoutAsync(Client));
+            var responses = await AwaitResponsesAsync(RefreshAsync(userId, login), CommunicationApi.LogoutAsync(Client));
             using var refresh = responses[0];
             using var logout = responses[1];
 
             // Assert.
             logout.StatusCode.Should().Be(HttpStatusCode.OK);
-            await AssertRevokedAsync(userId, login);
+            await AssertNoStoredSessionAsync(userId);
+            using var replay = await RefreshAsync(userId, login);
+            await AssertNotFoundAsync(replay);
             if (refresh.IsSuccessStatusCode)
             {
                 var replacement = await ReadTokensAsync(refresh);
-                await AssertRevokedAsync(userId, replacement);
+                await AssertNoStoredSessionAsync(userId);
+                using var replacementReplay = await RefreshAsync(userId, replacement);
+                await AssertNotFoundAsync(replacementReplay);
             }
             else
             {
@@ -513,86 +507,10 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
 
         #region Helper Methods
 
-        private UserService CreateUserService(ITokenService tokens)
-        {
-            return ActivatorUtilities.CreateInstance<UserService>(Factory.Services, tokens);
-        }
-
-        private TokenService CreateTokenService(Func<RefreshTokenId, Task<int>> delete)
-        {
-            var store = new StubRefreshTokenInfoService(Tokens, delete);
-            return ActivatorUtilities.CreateInstance<TokenService>(Factory.Services, store);
-        }
-
-        private async Task<int> EvictOnDeleteAsync(RefreshTokenId id)
-        {
-            await MakeStaleAsync(await Tokens.GetByIdAsync(id));
-            var deleted = await Tokens.DeleteAsync(id);
-            deleted.Should().Be(0);
-            return deleted;
-        }
-
-        private async Task MakeStaleAsync(RefreshTokenInfo stored)
-        {
-            var lifetime = Factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value.RefreshTokenExpirationTimeout;
-            var stale = new RefreshTokenInfo(
-                stored.Id,
-                stored.UserId,
-                stored.TokenHash,
-                stored.TokenSalt,
-                stored.CreationTimeUtc.Subtract(lifetime).AddSeconds(-1),
-                stored.ExpiryDateUtc
-            )
-            {
-                SessionId = stored.SessionId,
-            };
-            (await Tokens.UpdateAsync(stale)).Should().Be(1);
-        }
-
-        private async Task<TokenResponse> SignInAsync(string userName = AccountName)
-        {
-            using var login = await LoginAsync(AccountPassword, userName);
-            return await ReadTokensAsync(login);
-        }
-
-        private static async Task<TokenResponse> ReadTokensAsync(HttpResponseMessage response)
-        {
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            var result = await response.Content.ReadFromJsonAsync<TokenResponse>();
-            result.Should().NotBeNull();
-            (result!.AccessToken?.Token).Should().NotBeNullOrWhiteSpace();
-            (result.RefreshToken?.Token).Should().NotBeNullOrWhiteSpace();
-            return result;
-        }
-
-        private async Task<RefreshTokenInfo> GetStoredTokenAsync(UserId userId)
-        {
-            var stored = await Tokens.FindByUserIdAsync(userId);
-            stored.Should().NotBeNull();
-            stored!.UserId.Should().Be(userId);
-            ((await Users.GetByIdAsync(userId)).RefreshToken?.Id).Should().Be(stored.Id);
-            return stored;
-        }
-
-        private Task<HttpResponseMessage> RefreshAsync(UserId userId, TokenResponse session)
-        {
-            return CommunicationApi.RefreshTokenAsync(Client, userId.Value, session.RefreshToken.Token);
-        }
-
-        private void Authorize(TokenResponse session)
-        {
-            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                CommunicationApi.BearerScheme,
-                session.AccessToken.Token
-            );
-        }
-
-        private async Task AssertRevokedAsync(UserId userId, TokenResponse session)
+        private async Task AssertNoStoredSessionAsync(UserId userId)
         {
             ((await Users.GetByIdAsync(userId)).RefreshToken is null).Should().BeTrue();
             (await Tokens.FindByUserIdAsync(userId) is null).Should().BeTrue();
-            using var replay = await RefreshAsync(userId, session);
-            await AssertNotFoundAsync(replay);
         }
 
         private static async Task AssertNotFoundAsync(HttpResponseMessage response)

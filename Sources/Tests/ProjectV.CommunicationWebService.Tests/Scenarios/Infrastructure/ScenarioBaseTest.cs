@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -18,7 +19,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
 
         private readonly bool _allowSignup;
 
-        protected ScenarioBaseTest(bool allowSignup)
+        protected ScenarioBaseTest(bool allowSignup = true)
         {
             _allowSignup = allowSignup;
         }
@@ -43,6 +44,29 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
         protected Task<HttpResponseMessage> LoginAsync(string password, string userName = AccountName)
         {
             return CommunicationApi.LoginAsync(Client, userName, password);
+        }
+
+        protected void Authorize(string? accessToken)
+        {
+            Client.DefaultRequestHeaders.Authorization = accessToken is null
+                ? null
+                : new AuthenticationHeaderValue(CommunicationApi.BearerScheme, accessToken);
+        }
+
+        protected async Task<TokenResponse> SignInAsync(string userName = AccountName)
+        {
+            using var login = await LoginAsync(AccountPassword, userName);
+            return await ReadTokensAsync(login);
+        }
+
+        protected static async Task<TokenResponse> ReadTokensAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var result = await response.Content.ReadFromJsonAsync<TokenResponse>();
+            result.Should().NotBeNull();
+            (result!.AccessToken?.Token).Should().NotBeNullOrWhiteSpace();
+            (result.RefreshToken?.Token).Should().NotBeNullOrWhiteSpace();
+            return result;
         }
     }
 }

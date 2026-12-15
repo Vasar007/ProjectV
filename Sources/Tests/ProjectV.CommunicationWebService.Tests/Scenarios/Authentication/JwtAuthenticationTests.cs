@@ -1,5 +1,4 @@
 ﻿using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
@@ -14,7 +13,6 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
     public sealed class JwtAuthenticationTests : ScenarioBaseTest
     {
         public JwtAuthenticationTests()
-            : base(allowSignup: true)
         {
         }
 
@@ -35,9 +33,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
             (tokens.RefreshToken?.Token).Should().NotBeNullOrWhiteSpace();
 
             // Act.
-            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-                CommunicationApi.BearerScheme, tokens.AccessToken!.Token
-            );
+            Authorize(tokens.AccessToken!.Token);
             using var get = await Client.GetAsync(CommunicationApi.RequestsPath);
             using var content = CreateMalformedJson();
             using var post = await Client.PostAsync(CommunicationApi.RequestsPath, content);
@@ -54,23 +50,22 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Authentication
         {
             // Arrange.
             await RegisterUserAsync();
-            using var login = await LoginAsync(AccountPassword);
-            login.StatusCode.Should().Be(HttpStatusCode.OK);
-            var tokens = await login.Content.ReadFromJsonAsync<TokenResponse>();
-            string? token = tokens?.AccessToken?.Token;
-            token.Should().NotBeNullOrWhiteSpace();
-            var authorization = new AuthenticationHeaderValue(CommunicationApi.BearerScheme, token);
-            Client.DefaultRequestHeaders.Authorization = authorization;
-            await using var otherHost = CreateFactory();
-            using var otherClient = otherHost.CreateClient();
-            otherClient.DefaultRequestHeaders.Authorization = authorization;
+            var login = await SignInAsync();
+            Authorize(login.AccessToken.Token);
+            await using var otherHost = await IndependentGateway.StartAsync(login.AccessToken.Token);
 
             // Act.
             using var original = await Client.GetAsync(CommunicationApi.RequestsPath);
-            using var other = await otherClient.GetAsync(CommunicationApi.RequestsPath);
+            using var other = await otherHost.Requests.GetAsync(CommunicationApi.RequestsPath);
 
             // Assert.
             using var scope = new AssertionScope();
+            var originalAuth = original.RequestMessage?.Headers.Authorization;
+            var otherAuth = other.RequestMessage?.Headers.Authorization;
+            (originalAuth?.Scheme).Should().Be("Bearer");
+            (originalAuth?.Parameter == login.AccessToken.Token).Should().BeTrue();
+            (otherAuth?.Scheme).Should().Be("Bearer");
+            (otherAuth?.Parameter == login.AccessToken.Token).Should().BeTrue();
             original.StatusCode.Should().Be(HttpStatusCode.OK);
             other.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }

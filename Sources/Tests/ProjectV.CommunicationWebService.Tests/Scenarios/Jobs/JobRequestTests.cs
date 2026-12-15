@@ -1,40 +1,30 @@
 ﻿using System;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using ProjectV.CommonWebApi.Models;
 using ProjectV.CommunicationWebService.Tests.ForTests;
 using ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http;
 using ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure;
 using ProjectV.CommunicationWebService.Tests.TestCases;
-using ProjectV.Configuration.Options;
-using ProjectV.Core.Services.Clients;
 using ProjectV.Models.Internal;
-using ProjectV.Models.WebServices.Requests;
 using ProjectV.Models.WebServices.Responses;
-using ProjectV.Tests.Web;
 using Xunit;
 
 namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
 {
-    public sealed class JobRequestTests : ScenarioBaseTest
+    public sealed class JobRequestTests : JobScenarioBaseTest
     {
-        private const string ClientName = "job-tests";
-        private const string HttpOptions = "ProjectVServiceOptions:HttpClient:";
-        private const string Api = "ProjectVServiceOptions:RestApi:";
         private const string PrivateDetail = "private endpoint";
-        private readonly StubJobHandler _handler = new();
+        private const string LoginUri = "https://gateway.test/login";
+        private const string SubmissionUri = "https://gateway.test/api/v1/Requests";
+        private const string ConfigurationUri = "https://configuration.test/configuration";
+        private const string ProcessingUri = "https://processing.test/processing";
 
         public JobRequestTests()
-            : base(allowSignup: true)
         {
         }
 
@@ -44,41 +34,37 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task StartJobAsync_RejectedToken_SendsTheNewBearerToken()
         {
             // Arrange.
-            _handler.RespondAsync = _ => _handler.JobHeaders.Count == 1
-                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized))
-                : RespondAsync(HttpStatusCode.OK, new { Metadata = new { ResultStatus = "Ok" } });
-            using var client = CreateClient();
+            Jobs.ReturnStatus(HttpStatusCode.Unauthorized);
+            Jobs.ReturnJob(HttpStatusCode.OK, ServiceStatus.Ok);
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
             using var scope = new AssertionScope();
             result.IsSuccess.Should().BeTrue();
             (result.Ok?.Metadata.ResultStatus).Should().Be(ServiceStatus.Ok);
-            _handler.Logins.Should().Be(2);
-            _handler.JobPaths.Should().Equal(CommunicationApi.RequestsPath, CommunicationApi.RequestsPath);
-            _handler.JobHeaders.Should().Equal($"Bearer {StubJobHandler.FirstToken}", $"Bearer {StubJobHandler.NewToken}");
+            Jobs.RequestUris.Should().Equal(LoginUri, SubmissionUri, LoginUri, SubmissionUri);
+            Jobs.JobHeaders.Should().Equal($"Bearer {StubJobHandler.FirstToken}", $"Bearer {StubJobHandler.NewToken}");
         }
 
         [Fact]
         public async Task StartJobAsync_LoginAfterRejectionFails_ReturnsTheLoginErrorWithoutResubmitting()
         {
             // Arrange.
-            _handler.RespondAsync = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
-            _handler.LoginAgainAsync = () => RespondAsync(HttpStatusCode.Unauthorized, new
-            {
-                ErrorCode = ResponseErrorCodes.InvalidPassword,
-                ErrorMessage = ResponseErrorMessages.InvalidPassword,
-            });
-            using var client = CreateClient();
+            Jobs.ReturnStatus(HttpStatusCode.Unauthorized);
+            Jobs.RejectNextLogin(
+                HttpStatusCode.Unauthorized,
+                ResponseErrorCodes.InvalidPassword,
+                ResponseErrorMessages.InvalidPassword
+            );
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
             using var scope = new AssertionScope();
-            AssertSingleSubmission(expectedLogins: 2);
+            AssertSingleSubmission([LoginUri, SubmissionUri, LoginUri]);
             result.IsSuccess.Should().BeFalse();
             (result.Error?.ErrorCode).Should().Be(ResponseErrorCodes.InvalidPassword);
             (result.Error?.ErrorMessage).Should().Be(ResponseErrorMessages.InvalidPassword);
@@ -89,19 +75,15 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task StartJobAsync_LoginReturnsNoUsableReplacement_DoesNotResubmit(string? token)
         {
             // Arrange.
-            _handler.RespondAsync = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
-            _handler.LoginAgainAsync = () => RespondAsync(HttpStatusCode.OK, new
-            {
-                AccessToken = token is null ? null : new { Token = token, ExpiryDateUtc = DateTime.UtcNow.AddHours(1) },
-            });
-            using var client = CreateClient();
+            Jobs.ReturnStatus(HttpStatusCode.Unauthorized);
+            Jobs.ReturnReplacementToken(HttpStatusCode.OK, token);
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
             using var scope = new AssertionScope();
-            AssertSingleSubmission(expectedLogins: 2);
+            AssertSingleSubmission([LoginUri, SubmissionUri, LoginUri]);
             result.IsSuccess.Should().BeFalse();
             (result.Error?.ErrorCode).Should().Be(ResponseErrorCodes.AuthorizationTokensUnavailable);
             (result.Error?.ErrorMessage).Should().Be(ResponseErrorMessages.InvalidAuthorizationTokens);
@@ -113,19 +95,14 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         {
             // Arrange.
             const string message = "Job result unavailable.";
-            _handler.RespondAsync = _ => RespondAsync(status, new
-            {
-                ErrorCode = ResponseErrorCodes.ProcessingRequestFailed,
-                ErrorMessage = message,
-            });
-            using var client = CreateClient();
+            Jobs.ReturnError(status, ResponseErrorCodes.ProcessingRequestFailed, message);
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
             using var scope = new AssertionScope();
-            AssertSingleSubmission();
+            AssertSingleSubmission([LoginUri, SubmissionUri]);
             result.IsSuccess.Should().BeFalse();
             (result.Error?.ErrorCode).Should().Be(ResponseErrorCodes.ProcessingRequestFailed);
             (result.Error?.ErrorMessage).Should().Be(message);
@@ -135,15 +112,16 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task StartJobAsync_Timeout_ReturnsAnErrorWithoutResubmitting()
         {
             // Arrange.
-            _handler.RespondAsync = WaitForTimeoutAsync;
-            using var client = CreateClient();
+            Jobs.WaitForTimeout();
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
+            HandlerTimeout.Should().Be(TimeSpan.FromMilliseconds(200));
+            Jobs.CancellationObserved.Should().BeTrue();
             using var scope = new AssertionScope();
-            AssertSingleSubmission();
+            AssertSingleSubmission([LoginUri, SubmissionUri]);
             result.IsSuccess.Should().BeFalse();
             (result.Error?.ErrorCode).Should().Be(ResponseErrorCodes.ProcessingRequestFailed);
             (result.Error?.ErrorMessage).Should().Be(ResponseErrorMessages.ProcessingRequestFailed);
@@ -153,15 +131,14 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task StartJobAsync_LostResponse_ReturnsASafeErrorWithoutResubmitting()
         {
             // Arrange.
-            _handler.RespondAsync = _ => throw new HttpRequestException(PrivateDetail);
-            using var client = CreateClient();
+            Jobs.LoseResponse(PrivateDetail);
 
             // Act.
-            var result = await client.StartJobAsync(CreateJob());
+            var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
             using var scope = new AssertionScope();
-            AssertSingleSubmission();
+            AssertSingleSubmission([LoginUri, SubmissionUri]);
             result.IsSuccess.Should().BeFalse();
             (result.Error?.ErrorCode).Should().Be(ResponseErrorCodes.ProcessingRequestFailed);
             (result.Error?.ErrorMessage).Should().Be(ResponseErrorMessages.ProcessingRequestFailed).And.NotContain(PrivateDetail);
@@ -171,20 +148,16 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task StartJobAsync_CallerCancelsDuringSubmission_PropagatesCancellation()
         {
             // Arrange.
-            using var source = new CancellationTokenSource();
-            _handler.RespondAsync = token =>
-            {
-                source.Cancel();
-                return Task.FromCanceled<HttpResponseMessage>(token);
-            };
-            using var client = CreateClient();
+            var cancellation = Jobs.CancelDuringSubmission();
 
             // Act.
-            var act = () => client.StartJobAsync(CreateJob(), source.Token);
+            var act = () => JobClient.StartJobAsync(CreateJob(), cancellation);
 
             // Assert.
             await act.Should().ThrowAsync<OperationCanceledException>();
-            AssertSingleSubmission();
+            cancellation.IsCancellationRequested.Should().BeTrue();
+            Jobs.CancellationObserved.Should().BeTrue();
+            AssertSingleSubmission([LoginUri, SubmissionUri]);
         }
 
         #endregion
@@ -195,14 +168,15 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task ProcessJobRequest_ConfigurationUnavailable_StopsBeforeProcessing()
         {
             // Arrange.
-            var options = Factory.Services.GetRequiredService<IOptions<ProjectVServiceOptions>>().Value;
-            _handler.ConfigureAsync = () => throw new HttpRequestException(PrivateDetail);
+            await SignInForJobAsync();
+            Jobs.FailConfiguration(PrivateDetail);
 
             // Act.
-            var error = await SubmitJobAsync(expectProcessing: false);
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
-            _handler.ConfigurationRequests.Should().Be(1 + options.HttpClient.RetryCountOnFailed);
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ConfigurationUri, ConfigurationUri, ConfigurationUri);
+            var error = await AssertBadRequestAsync(response);
             error.ErrorCode.Should().Be(ResponseErrorCodes.ConfigurationRequestFailed);
             error.ErrorMessage.Should().Be(ResponseErrorMessages.MissingConfiguration).And.NotContain(PrivateDetail);
         }
@@ -211,12 +185,17 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task ProcessJobRequest_Timeout_DoesNotResubmitToProcessing()
         {
             // Arrange.
-            _handler.RespondAsync = WaitForTimeoutAsync;
+            await SignInForJobAsync();
+            Jobs.WaitForTimeout();
 
             // Act.
-            var error = await SubmitJobAsync();
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
+            HandlerTimeout.Should().Be(TimeSpan.FromMilliseconds(200));
+            Jobs.CancellationObserved.Should().BeTrue();
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
+            var error = await AssertBadRequestAsync(response);
             error.ErrorCode.Should().Be(ResponseErrorCodes.ProcessingRequestFailed);
             error.ErrorMessage.Should().Be(ResponseErrorMessages.ProcessingRequestFailed);
         }
@@ -225,12 +204,15 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task ProcessJobRequest_NetworkFailure_DoesNotExposeTheException()
         {
             // Arrange.
-            _handler.RespondAsync = _ => throw new HttpRequestException(PrivateDetail);
+            await SignInForJobAsync();
+            Jobs.LoseResponse(PrivateDetail);
 
             // Act.
-            var error = await SubmitJobAsync();
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
+            var error = await AssertBadRequestAsync(response);
             error.ErrorCode.Should().Be(ResponseErrorCodes.ProcessingRequestFailed);
             error.ErrorMessage.Should().Be(ResponseErrorMessages.ProcessingRequestFailed).And.NotContain(PrivateDetail);
         }
@@ -239,122 +221,57 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         public async Task ProcessJobRequest_ServerError_PreservesTheMiddlewareMessage()
         {
             // Arrange.
+            await SignInForJobAsync();
             const HttpStatusCode status = HttpStatusCode.InternalServerError;
-            var details = new ErrorDetails((int) status, RestApiStrings.InternalErrorMessage);
-            _handler.RespondAsync = _ => RespondAsync(status, details);
+            var message = RestApiStrings.InternalErrorMessage;
+            Jobs.ReturnMiddlewareError(status, message);
 
             // Act.
-            var error = await SubmitJobAsync();
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
+            var error = await AssertBadRequestAsync(response);
             error.ErrorCode.Should().Be(((int) status).ToString());
-            error.ErrorMessage.Should().Be(details.Message);
+            error.ErrorMessage.Should().Be(message);
         }
 
         [Fact]
         public async Task ProcessJobRequest_FailedJob_PreservesTheProcessingStatus()
         {
             // Arrange.
-            const string status = nameof(ServiceStatus.OutputUnsaved);
-            _handler.RespondAsync = _ => RespondAsync(HttpStatusCode.BadRequest, new { Metadata = new { ResultStatus = status } });
+            await SignInForJobAsync();
+            const ServiceStatus status = ServiceStatus.OutputUnsaved;
+            Jobs.ReturnJob(HttpStatusCode.BadRequest, status);
 
             // Act.
-            var error = await SubmitJobAsync();
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
-            error.ErrorCode.Should().Be(status);
-            error.ErrorMessage.Should().Contain(status);
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
+            var error = await AssertBadRequestAsync(response);
+            error.ErrorCode.Should().Be(status.ToString());
+            error.ErrorMessage.Should().Contain(status.ToString());
         }
 
         #endregion
 
         #region Helper Methods
 
-        protected override WebApplicationFactory<Startup> CreateFactory()
+        private void AssertSingleSubmission(string[] expectedUris)
         {
-            return new TestWebApplicationFactory<Startup>
-            {
-                Settings =
-                {
-                    ["UserServiceOptions:AllowSignup"] = "true",
-                    [HttpOptions + "HttpClientDefaultName"] = ClientName,
-                    [HttpOptions + "RetryTimeoutOnFailed"] = "00:00:00",
-                    [HttpOptions + "RetryTimeoutOnAuth"] = "00:00:00",
-                    [HttpOptions + "HttpHandlerTimeout"] = "00:00:00.200",
-                    [Api + "CommunicationServiceLoginApiUrl"] = StubJobHandler.LoginPath,
-                    [Api + "CommunicationServiceRequestApiUrl"] = CommunicationApi.RequestsPath,
-                    [Api + "ConfigurationServiceApiUrl"] = StubJobHandler.ConfigurationPath,
-                    [Api + "ProcessingServiceApiUrl"] = StubJobHandler.ProcessingPath,
-                },
-                ConfigureServices = services =>
-                    services.AddHttpClient(ClientName).ConfigurePrimaryHttpMessageHandler(() => _handler),
-            };
+            Jobs.RequestUris.Should().Equal(expectedUris);
+            Jobs.JobHeaders.Should().Equal($"Bearer {StubJobHandler.FirstToken}");
         }
 
-        private CommunicationServiceClient CreateClient()
+        private static async Task<ErrorResponse> AssertBadRequestAsync(HttpResponseMessage response)
         {
-            var factory = Factory.Services.GetRequiredService<IHttpClientFactory>();
-            var options = Factory.Services.GetRequiredService<IOptions<ProjectVServiceOptions>>().Value;
-            var user = new UserServiceOptions
-            {
-                CanUseSystemUserToAuthenticate = true,
-                SystemUserName = AccountName,
-                SystemUserPassword = AccountPassword,
-            };
-            return new CommunicationServiceClient(factory, options, user);
-        }
-
-        private static StartJobParamsRequest CreateJob()
-        {
-            return new StartJobParamsRequest
-            {
-                ThingNames = ["First", "Second"],
-                Requirements = new ConfigRequirements([], ["Tmdb"], [], []),
-            };
-        }
-
-        private void AssertSingleSubmission(int expectedLogins = 1)
-        {
-            _handler.Logins.Should().Be(expectedLogins);
-            _handler.JobPaths.Should().Equal(CommunicationApi.RequestsPath);
-            _handler.JobHeaders.Should().Equal($"Bearer {StubJobHandler.FirstToken}");
-        }
-
-        private async Task<ErrorResponse> SubmitJobAsync(bool expectProcessing = true)
-        {
-            await RegisterUserAsync();
-            using var login = await LoginAsync(AccountPassword);
-            login.StatusCode.Should().Be(HttpStatusCode.OK);
-            var tokens = await login.Content.ReadFromJsonAsync<TokenResponse>();
-            string token = tokens!.AccessToken.Token;
-            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(CommunicationApi.BearerScheme, token);
-            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
-            if (expectProcessing)
-            {
-                _handler.JobPaths.Should().Equal(StubJobHandler.ProcessingPath);
-            }
-            else
-            {
-                _handler.JobPaths.Should().BeEmpty();
-            }
-
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var body = await response.Content.ReadAsStringAsync();
             body.Should().NotContain(PrivateDetail);
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
             error.Should().NotBeNull();
             return error!;
-        }
-
-        private static Task<HttpResponseMessage> RespondAsync(HttpStatusCode status, object body)
-        {
-            return Task.FromResult(new HttpResponseMessage(status) { Content = JsonContent.Create(body) });
-        }
-
-        private static async Task<HttpResponseMessage> WaitForTimeoutAsync(CancellationToken cancellationToken)
-        {
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-            throw new InvalidOperationException();
         }
 
         #endregion
