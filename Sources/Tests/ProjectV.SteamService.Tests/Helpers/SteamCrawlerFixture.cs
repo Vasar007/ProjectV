@@ -28,7 +28,7 @@ namespace ProjectV.SteamService.Tests.Helpers
             try
             {
                 _handler = new StubSteamCatalogHandler(responses);
-                client = SteamCatalogFixture.CreateClient(_handler, Server);
+                client = SteamTestClient.Create(_handler, Server);
                 Crawler = new SteamCrawler(client, Storage);
             }
             catch

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -27,31 +26,18 @@ namespace ProjectV.SteamService
 
 
         public SteamApiClient(string apiKey)
-            : this(new SteamApiConfig { ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey)) })
+            : this(apiKey, static config => new SteamWebApiLib.SteamApiClient(config))
         {
         }
 
-        internal SteamApiClient(SteamApiConfig config, HttpMessageHandler? catalogHandler = null)
+        internal SteamApiClient(string apiKey, Func<SteamApiConfig, SteamWebApiLib.SteamApiClient> createClient)
         {
-            ApiKey = config.ApiKey ?? throw new ArgumentException("A Steam API key is required.", nameof(config));
-            config.CatalogGamesOnly = true;
-            if (catalogHandler is null)
+            ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
+            _steamApiClient = createClient(new SteamApiConfig
             {
-                _steamApiClient = new SteamWebApiLib.SteamApiClient(config);
-                return;
-            }
-
-            var storeHandler = new HttpClientHandler();
-            try
-            {
-                _steamApiClient = SteamWebApiLib.SteamApiClient.CreateWithHandlers(config, storeHandler, catalogHandler);
-            }
-            catch
-            {
-                // The caller still owns the catalog handler if construction fails.
-                storeHandler.Dispose();
-                throw;
-            }
+                ApiKey = ApiKey,
+                CatalogGamesOnly = true,
+            });
         }
 
         public async Task<SteamBriefInfoContainer> GetAppListAsync(

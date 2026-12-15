@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using ProjectV.ContractTests;
 using ProjectV.Models.Data;
 using ProjectV.SteamService.Models;
+using ProjectV.SteamService.Tests.Helpers.Stubs.Http;
 using ProjectV.SteamService.Tests.TestCases;
 using WireMock.Matchers.Request;
 using WireMock.RequestBuilders;
@@ -36,7 +37,7 @@ namespace ProjectV.SteamService.Tests.Helpers
             try
             {
                 _timeout = new CancellationTokenSource(ContractServer.Timeout);
-                Client = new SteamApiClient(CreateConfig(Server));
+                Client = SteamTestClient.Create(new StubSteamCatalogHandler([]), Server);
             }
             catch
             {
@@ -93,20 +94,6 @@ namespace ProjectV.SteamService.Tests.Helpers
                 .WithParam("l", language.ToString().ToLowerInvariant())
                 .WithHeader(headers => !headers.Keys.Contains(KeyHeader, StringComparer.OrdinalIgnoreCase))
                 .WithUrl(url => !url.Contains(ApiKey, StringComparison.OrdinalIgnoreCase));
-        }
-
-        internal static SteamWebApiLib.SteamApiConfig CreateConfig(ContractServer? server)
-        {
-            var config = new SteamWebApiLib.SteamApiConfig
-            {
-                ApiKey = ApiKey,
-                RetryAttempts = 0,
-            };
-            if (server is not null)
-            {
-                config.SteamStoreBaseUrl = server.Address.GetLeftPart(UriPartial.Authority);
-            }
-            return config;
         }
 
         public static async Task<SteamCall> InCultureAsync(string cultureName, Func<Task<SteamGameInfo?>> getGame)

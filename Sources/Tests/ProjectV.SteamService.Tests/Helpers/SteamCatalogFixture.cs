@@ -19,21 +19,7 @@ namespace ProjectV.SteamService.Tests.Helpers
         public SteamCatalogFixture(IReadOnlyList<CatalogResponse> responses)
         {
             _handler = new StubSteamCatalogHandler(responses);
-            Client = CreateClient(_handler, server: null);
-        }
-
-        internal static SteamApiClient CreateClient(StubSteamCatalogHandler handler, ContractServer? server)
-        {
-            try
-            {
-                handler.CancelAfter(ContractServer.Timeout);
-                return new SteamApiClient(SteamDetailsFixture.CreateConfig(server), handler);
-            }
-            catch
-            {
-                handler.Dispose();
-                throw;
-            }
+            Client = SteamTestClient.Create(_handler, server: null);
         }
 
         public static SteamCatalogFixture FromFixture(string fixture)
