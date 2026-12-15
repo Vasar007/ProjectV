@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using AwesomeAssertions;
 using NLog;
 using NLog.Config;
@@ -44,6 +45,31 @@ namespace ProjectV.Core.Tests.Logging
             var file = wrapper.WrappedTarget.Should().BeOfType<FileTarget>().Which;
             file.KeepFileOpen.Should().BeFalse();
             file.Layout.Render(logEvent).Should().Contain($"{firstLine} {secondLine}");
+        }
+
+        [Fact]
+        public void Render_FileName_UsesThePlatformDataDirectoryAndEventDate()
+        {
+            // Arrange.
+            var path = Path.Combine(AppContext.BaseDirectory, "NLog.config");
+            using var factory = new LogFactory();
+            var configuration = new XmlLoggingConfiguration(path, factory);
+            factory.Configuration = configuration;
+            var file = configuration.AllTargets.OfType<FileTarget>().Single();
+            var logEvent = new LogEventInfo
+            {
+                TimeStamp = new DateTime(2025, 6, 12, 12, 0, 0, DateTimeKind.Local),
+            };
+            var folder = OperatingSystem.IsLinux()
+                ? Environment.SpecialFolder.LocalApplicationData
+                : Environment.SpecialFolder.CommonApplicationData;
+            var root = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
+            // Act.
+            var fileName = file.FileName.Render(logEvent);
+
+            // Assert.
+            Path.GetFullPath(fileName).Should().Be(Path.Combine(root, "ProjectV", "logs", "2025-06-12.log"));
         }
 
         #endregion
