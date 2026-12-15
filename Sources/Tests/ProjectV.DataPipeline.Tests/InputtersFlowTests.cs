@@ -1,8 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Dataflow;
 using AwesomeAssertions;
+using ProjectV.DataPipeline.Tests.Helpers;
 using Xunit;
 
 namespace ProjectV.DataPipeline.Tests
@@ -10,6 +9,7 @@ namespace ProjectV.DataPipeline.Tests
     [Trait("Category", "Integration")]
     public sealed class InputtersFlowTests
     {
+        private const string StorageName = "storage";
         private const string ShortTitle = "Up";
         private const string ValidTitle = "Her";
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -24,10 +24,11 @@ namespace ProjectV.DataPipeline.Tests
         public async Task ProcessAsync_WithSingleUniqueItem_EmitsItDownstream()
         {
             // Arrange.
-            var flow = new InputtersFlow([_ => [ValidTitle]]);
+            using var fixture = new InputtersFlowFixture([[ValidTitle]]);
 
             // Act.
-            var output = await CollectOutputAsync(flow);
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
 
             // Assert.
             output.Should().Equal(ValidTitle);
@@ -37,10 +38,11 @@ namespace ProjectV.DataPipeline.Tests
         public async Task ProcessAsync_WithOnlyShortTitles_CompletesWithoutOutput()
         {
             // Arrange.
-            var flow = new InputtersFlow([_ => [string.Empty, "M", ShortTitle]]);
+            using var fixture = new InputtersFlowFixture([[string.Empty, "M", ShortTitle]]);
 
             // Act.
-            var output = await CollectOutputAsync(flow);
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
 
             // Assert.
             output.Should().BeEmpty();
@@ -51,13 +53,14 @@ namespace ProjectV.DataPipeline.Tests
         {
             // Arrange.
             const string longerTitle = "Moon";
-            var flow = new InputtersFlow([_ => [ShortTitle, ValidTitle, longerTitle]]);
+            using var fixture = new InputtersFlowFixture([[ShortTitle, ValidTitle, longerTitle]]);
 
             // Act.
-            var output = await CollectOutputAsync(flow);
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
 
             // Assert.
-            flow.MinWordLength.Should().Be(2);
+            fixture.Flow.MinWordLength.Should().Be(2);
             output.Should().Equal(ValidTitle, longerTitle);
         }
 
@@ -68,10 +71,11 @@ namespace ProjectV.DataPipeline.Tests
             const string lowerCaseTitle = "her";
             const string lastTitle = "Arrival";
             var titles = new[] { ValidTitle, ValidTitle, lowerCaseTitle, ValidTitle, lastTitle, lowerCaseTitle };
-            var flow = new InputtersFlow([_ => titles]);
+            using var fixture = new InputtersFlowFixture([titles]);
 
             // Act.
-            var output = await CollectOutputAsync(flow);
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
 
             // Assert.
             output.Should().Equal(ValidTitle, lowerCaseTitle, lastTitle);
@@ -83,33 +87,19 @@ namespace ProjectV.DataPipeline.Tests
             // Arrange.
             const string firstTitle = "Alien";
             const string secondTitle = "Solaris";
-            var flow = new InputtersFlow(
+            using var fixture = new InputtersFlowFixture(
                 [
-                    _ => [ValidTitle, firstTitle],
-                    _ => [ValidTitle, secondTitle],
+                    [ValidTitle, firstTitle],
+                    [ValidTitle, secondTitle],
                 ]
             );
 
             // Act.
-            var output = await CollectOutputAsync(flow);
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
 
             // Assert.
             output.Should().BeEquivalentTo(new[] { ValidTitle, firstTitle, secondTitle });
-        }
-
-        #endregion
-
-        #region Helper Methods
-
-        private static async Task<IReadOnlyList<string>> CollectOutputAsync(InputtersFlow flow)
-        {
-            var output = new List<string>();
-            var sink = new ActionBlock<string>(output.Add);
-            using var link = flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
-
-            var processing = flow.ProcessAsync(new[] { "storage" }, completeFlowOnFinish: true);
-            await Task.WhenAll(processing, sink.Completion).WaitAsync(Timeout);
-            return output;
         }
 
         #endregion
