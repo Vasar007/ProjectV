@@ -28,7 +28,15 @@ namespace ProjectV.SteamService.Mappers
                 return null;
             }
 
-            var releaseDate = DateTime.Parse(dataObject.ReleaseDate.Date, dateCulture);
+            if (string.IsNullOrWhiteSpace(dataObject.Name) ||
+                dataObject.ShortDescription is null ||
+                dataObject.HeaderImage is null ||
+                dataObject.Genres is null ||
+                !DateTime.TryParse(dataObject.ReleaseDate?.Date, dateCulture, DateTimeStyles.None, out var releaseDate))
+            {
+                return null;
+            }
+
             decimal price = Convert.ToDecimal(prices?.Final ?? 0);
             IReadOnlyList<int> genreIds = dataObject.Genres.Select(genre => genre.Id).ToList();
 

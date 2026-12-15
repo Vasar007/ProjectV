@@ -50,7 +50,7 @@
     <PackageVersion Include="Prism.Wpf" Version="9.0.537" />
     <PackageVersion Include="RestSharp" Version="114.1.0" />
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
-    <PackageVersion Include="SteamWebApiLib" Version="1.1.0" />
+    <PackageVersion Include="SteamWebApiLib" Version="2.0.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="System.Data.SqlClient" Version="4.9.1" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
