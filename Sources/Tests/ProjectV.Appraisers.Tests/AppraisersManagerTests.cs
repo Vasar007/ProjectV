@@ -2,15 +2,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Dataflow;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using ProjectV.Appraisers.Appraisals.Movie.Tmdb;
+using ProjectV.Appraisers.Tests.Helpers;
 using ProjectV.Appraisers.Tests.Helpers.Generators.Appraisals;
 using ProjectV.Appraisers.Tests.Helpers.Stubs.Appraisals;
-using ProjectV.DataPipeline;
 using ProjectV.Models.Data;
-using ProjectV.Models.Internal;
 using ProjectV.Tests;
 using Xunit;
 
@@ -21,6 +18,7 @@ namespace ProjectV.Appraisers.Tests
     {
         private const int VoteCount = 12;
         private const double VoteAverage = 8.25;
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
         public AppraisersManagerTests()
         {
@@ -32,7 +30,7 @@ namespace ProjectV.Appraisers.Tests
         public void Add_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var cases = new List<NullArgumentCase>
             {
                 new(() => manager.Add(item: null!), "item"),
@@ -49,7 +47,7 @@ namespace ProjectV.Appraisers.Tests
         public async Task Add_SameInstanceTwice_ProducesOneRatingPerItem()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var appraiser = CreateBasicAppraiser();
             var first = CreateItem(VoteCount, VoteAverage);
             var second = CreateItem(votes: 30, average: 6.5);
@@ -57,7 +55,9 @@ namespace ProjectV.Appraisers.Tests
             // Act.
             manager.Add(appraiser);
             manager.Add(appraiser);
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [first, second]);
+            var flow = manager.CreateFlow();
+            using var output = new AppraisalResults(flow.OutputBlock);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([first, second]), Timeout);
 
             // Assert.
             double[] expected = { first.VoteAverage, second.VoteAverage };
@@ -68,13 +68,15 @@ namespace ProjectV.Appraisers.Tests
         public async Task Add_DistinctAppraisersForOneType_ProducesBothRatings()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var item = CreateItem(VoteCount, VoteAverage);
 
             // Act.
             manager.Add(CreateBasicAppraiser());
             manager.Add(new RecordingAppraiser());
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [item]);
+            var flow = manager.CreateFlow();
+            using var output = new AppraisalResults(flow.OutputBlock);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([item]), Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -91,7 +93,7 @@ namespace ProjectV.Appraisers.Tests
         public void Remove_ShouldThrowArgumentNullException_ForEachRequiredArgument()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var cases = new List<NullArgumentCase>
             {
                 new(() => manager.Remove(item: null!), "item"),
@@ -108,16 +110,18 @@ namespace ProjectV.Appraisers.Tests
         public async Task Remove_OnlyAppraiserForOneType_LeavesOtherTypesRegistered()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var basic = CreateBasicAppraiser();
             manager.Add(basic);
-            manager.Add(new Appraiser<TmdbMovieInfo>(new TmdbCommonAppraisal()));
+            manager.Add(CreateMovieAppraiser());
             var movie = CreateMovie();
 
             // Act.
             bool removed = manager.Remove(basic);
             bool removedAgain = manager.Remove(basic);
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [movie]);
+            var flow = manager.CreateFlow();
+            using var output = new AppraisalResults(flow.OutputBlock);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([movie]), Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -145,7 +149,9 @@ namespace ProjectV.Appraisers.Tests
             var item = CreateItem(votes: 18, average: 7.5);
 
             // Act.
-            var ratings = await CollectRatingsAsync(manager.CreateFlow(), [item]);
+            var flow = manager.CreateFlow();
+            using var output = new AppraisalResults(flow.OutputBlock);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([item]), Timeout);
 
             // Assert.
             var call = appraiser.Calls.Should().ContainSingle().Which;
@@ -160,7 +166,7 @@ namespace ProjectV.Appraisers.Tests
         public async Task CreateFlow_TakesASnapshotOfRegistrations()
         {
             // Arrange.
-            var manager = new AppraisersManager(outputResults: false);
+            var manager = CreateManager();
             var basic = CreateBasicAppraiser();
             var item = CreateItem(VoteCount, VoteAverage);
             manager.Add(basic);
@@ -170,8 +176,10 @@ namespace ProjectV.Appraisers.Tests
             manager.Remove(basic);
             manager.Add(new RecordingAppraiser());
             var secondFlow = manager.CreateFlow();
-            var first = await CollectRatingsAsync(firstFlow, [item]);
-            var second = await CollectRatingsAsync(secondFlow, [item]);
+            using var firstOutput = new AppraisalResults(firstFlow.OutputBlock);
+            using var secondOutput = new AppraisalResults(secondFlow.OutputBlock);
+            var first = await firstOutput.CollectAsync(firstFlow.ProcessAsync([item]), Timeout);
+            var second = await secondOutput.CollectAsync(secondFlow.ProcessAsync([item]), Timeout);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -183,19 +191,14 @@ namespace ProjectV.Appraisers.Tests
 
         #region Helper Methods
 
-        private static async Task<IReadOnlyList<RatingDataContainer>> CollectRatingsAsync(
-            AppraisersFlow flow,
-            BasicInfo[] items
-        )
+        private static AppraisersManager CreateManager()
         {
-            var results = new List<RatingDataContainer>();
-            var sink = new ActionBlock<RatingDataContainer>(results.Add);
-            var options = new DataflowLinkOptions { PropagateCompletion = true };
-            using var link = flow.OutputBlock.LinkTo(sink, options);
+            return TestAppraisersCreator.CreateManager();
+        }
 
-            // Wait for the last rating so that a late duplicate cannot escape the assertion.
-            await Task.WhenAll(flow.ProcessAsync(items), sink.Completion).WaitAsync(TimeSpan.FromSeconds(10));
-            return results;
+        private static IAppraiser CreateMovieAppraiser()
+        {
+            return TestAppraisersCreator.CreateMovieAppraiser();
         }
 
         private static IAppraiser CreateBasicAppraiser()
