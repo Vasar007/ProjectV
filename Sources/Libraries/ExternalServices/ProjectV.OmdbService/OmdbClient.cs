@@ -17,12 +17,6 @@ namespace ProjectV.OmdbService
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<OmdbClient>();
 
         /// <summary>
-        /// Helper class to transform raw DTO objects to concrete object without extra data.
-        /// </summary>
-        private readonly IDataMapper<Item, OmdbMovieInfo> _dataMapper =
-            new DataMapperOmdbMovie();
-
-        /// <summary>
         /// Third-party helper class to make a calls to OMDb API.
         /// </summary>
         private readonly AsyncOmdbClient _omdbClient;
@@ -61,14 +55,20 @@ namespace ProjectV.OmdbService
                 return null;
             }
 
-            if (!string.Equals(response.Response, "True", StringComparison.OrdinalIgnoreCase))
+            if (response is null || !string.Equals(response.Response, "True", StringComparison.OrdinalIgnoreCase))
             {
                 _logger.Warn($"Got response for \"{title}\" with negative result.");
 
                 return null;
             }
 
-            return _dataMapper.Transform(response);
+            var movie = DataMapperOmdbMovie.TryTransform(response);
+            if (movie is null)
+            {
+                _logger.Warn($"OMDb returned incomplete or invalid data for \"{title}\".");
+            }
+
+            return movie;
         }
 
         #region IDisposable Implementation
