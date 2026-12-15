@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Crawlers\ProjectV.Crawlers.csproj" />
     <ProjectReference Include="$(SolutionDir)Libraries\ExternalServices\ProjectV.SteamService\ProjectV.SteamService.csproj" />
   </ItemGroup>
 

@@ -27,4 +27,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Models\ProjectV.Models.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProjectV.SteamService.Tests" />
+  </ItemGroup>
+
 </Project>

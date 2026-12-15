@@ -25,6 +25,7 @@ namespace ProjectV.Crawlers.Game.Steam
         /// Adapter class to make a calls to Steam API.
         /// </summary>
         private readonly ISteamApiClient _steamApiClient;
+        private readonly SteamAppsStorage _storage;
 
         /// <summary>
         /// Uses <see cref="HashSet{T}" /> to avoid duplicated data which can produce errors in
@@ -58,10 +59,14 @@ namespace ProjectV.Crawlers.Game.Steam
         /// <paramref name="apiKey" /> presents empty strings or contains only whitespaces.
         /// </exception>
         public SteamCrawler(string apiKey)
+            : this(SteamApiClientFactory.CreateClient(apiKey), GlobalSteamAppsStorage.Instance)
         {
-            apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
+        }
 
-            _steamApiClient = SteamApiClientFactory.CreateClient(apiKey);
+        internal SteamCrawler(ISteamApiClient steamApiClient, SteamAppsStorage storage)
+        {
+            _steamApiClient = steamApiClient.ThrowIfNull(nameof(steamApiClient));
+            _storage = storage.ThrowIfNull(nameof(storage));
             _searchResults = new HashSet<BasicInfo>();
         }
 
@@ -70,15 +75,13 @@ namespace ProjectV.Crawlers.Game.Steam
         /// <inheritdoc />
         public async IAsyncEnumerable<BasicInfo> GetResponse(string entityName, bool outputResults)
         {
-            // Upload all available information into the cache.
-            SteamAppsStorage storage = GlobalSteamAppsStorage.Instance;
-            if (storage.IsEmpty)
+            if (_storage.IsEmpty)
             {
                 SteamBriefInfoContainer steamApps = await _steamApiClient.GetAppListAsync();
-                storage.FillStorage(steamApps);
+                _storage.FillStorage(steamApps);
             }
 
-            int? appId = storage.TryGetAppIdByName(entityName);
+            int? appId = _storage.TryGetAppIdByName(entityName);
 
             if (!appId.HasValue)
             {

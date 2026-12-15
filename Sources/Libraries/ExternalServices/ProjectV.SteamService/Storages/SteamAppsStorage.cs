@@ -63,6 +63,7 @@ namespace ProjectV.SteamService.Storages
             lock (_syncRoot)
             {
                 ClearStorage();
+                _steamAppsList.EnsureCapacity(steamApps.Results.Count);
                 foreach (SteamBriefInfo steamApp in steamApps.Results)
                 {
                     if (string.IsNullOrWhiteSpace(steamApp.Name))
