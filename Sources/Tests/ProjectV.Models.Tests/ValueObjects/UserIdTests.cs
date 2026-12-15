@@ -1,4 +1,5 @@
 ﻿using System;
+using AwesomeAssertions;
 using ProjectV.Models.Users;
 using Xunit;
 
@@ -9,6 +10,20 @@ namespace ProjectV.Models.Tests.ValueObjects
     {
         public UserIdTests()
         {
+        }
+
+        [Fact]
+        public void TryParse_EmptyGuidInClaim_ReturnsFalseAndNoId()
+        {
+            // Arrange.
+            var claim = Guid.Empty.ToString();
+
+            // Act.
+            var parsed = UserId.TryParse(claim, out var userId);
+
+            // Assert.
+            parsed.Should().BeFalse();
+            userId.Should().Be(UserId.None);
         }
 
         #region Helper Methods

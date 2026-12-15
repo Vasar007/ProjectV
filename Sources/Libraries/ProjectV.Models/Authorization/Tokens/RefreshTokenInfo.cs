@@ -10,6 +10,7 @@ namespace ProjectV.Models.Authorization.Tokens
     {
         public RefreshTokenId Id { get; }
         public UserId UserId { get; }
+        public Guid SessionId { get; init; }
         public Password TokenHash { get; }
         public string TokenSalt { get; }
         public DateTime CreationTimeUtc { get; }

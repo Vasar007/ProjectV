@@ -27,10 +27,16 @@ namespace ProjectV.CommunicationWebService.Tests.ForTests
             return client.PostAsJsonAsync("/api/v1/Users/login", new { UserName = userName, Password = password });
         }
 
-        public static Task<HttpResponseMessage> RefreshTokenAsync(HttpClient client, Guid userId, string refreshToken)
+        public static Task<HttpResponseMessage> RefreshTokenAsync(
+            HttpClient client, Guid? userId, string refreshToken, string? userName = null)
         {
-            var request = new { UserId = userId, RefreshToken = refreshToken };
+            var request = new { UserId = userId, UserName = userName, RefreshToken = refreshToken };
             return client.PostAsJsonAsync("/api/v1/Users/refresh_token", request);
+        }
+
+        public static Task<HttpResponseMessage> LogoutAsync(HttpClient client)
+        {
+            return client.PostAsync("/api/v1/Users/logout", null);
         }
     }
 }

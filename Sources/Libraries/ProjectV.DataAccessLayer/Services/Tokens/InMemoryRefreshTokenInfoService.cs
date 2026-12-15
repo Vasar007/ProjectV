@@ -34,8 +34,6 @@ namespace ProjectV.DataAccessLayer.Services.Tokens
             _userInfoService.OnAddAsync += AddTokenForUserIfNeededAsync;
             _userInfoService.OnUpdateAsync += UpdateTokenForUserIfNeededAsync;
             _userInfoService.OnDeleteAsync += DeleteTokenForUserIfNeededAsync;
-
-            OnAddAsync += UpdateUserForTokenIfNeededAsync;
         }
 
         #region IDisposable Members
@@ -50,8 +48,6 @@ namespace ProjectV.DataAccessLayer.Services.Tokens
             _userInfoService.OnUpdateAsync -= UpdateTokenForUserIfNeededAsync;
             _userInfoService.OnDeleteAsync -= DeleteTokenForUserIfNeededAsync;
 
-            OnAddAsync -= UpdateUserForTokenIfNeededAsync;
-
             _disposed = true;
         }
 
@@ -59,20 +55,60 @@ namespace ProjectV.DataAccessLayer.Services.Tokens
 
         #region IRefreshTokenInfoService Implementation
 
+        public override async Task<int> AddAsync(RefreshTokenInfo info)
+        {
+            info.ThrowIfNull(nameof(info));
+            var user = await _userInfoService.FindByIdAsync(info.UserId);
+            if (user is null || !_storage.TryAdd(info.Id, info))
+            {
+                return 0;
+            }
+
+            if (!_userInfoService.TrySetRefreshToken(user, info))
+            {
+                _storage.TryRemove(info.Id, out _);
+                return 0;
+            }
+
+            if (user.RefreshToken is not null && user.RefreshToken.Id != info.Id)
+            {
+                _storage.TryRemove(user.RefreshToken.Id, out _);
+            }
+
+            return 1;
+        }
+
+        public override async Task<int> DeleteAsync(RefreshTokenId id)
+        {
+            if (!_storage.TryRemove(id, out var token))
+            {
+                return 0;
+            }
+
+            var user = await _userInfoService.FindByIdAsync(token.UserId);
+            if (user?.RefreshToken?.Id == id)
+            {
+                _userInfoService.TrySetRefreshToken(user, null);
+            }
+
+            return 1;
+        }
+
         public async Task<RefreshTokenInfo?> FindByUserIdAsync(UserId userId)
         {
-            UserInfo? userInfo = await _userInfoService.FindByIdAsync(userId);
-            if (userInfo?.RefreshToken is null)
+            var user = await _userInfoService.FindByIdAsync(userId);
+            if (user?.RefreshToken is null)
             {
                 return null;
             }
 
-            // Get actual value from storage.
-            if (_storage.TryGetValue(userInfo.RefreshToken.Id, out RefreshTokenInfo? info))
+            if (_storage.TryGetValue(user.RefreshToken.Id, out var token) && token.UserId == userId)
             {
-                return info;
+                return token;
             }
 
+            // The time-based store can evict a token without calling DeleteAsync.
+            _userInfoService.TrySetRefreshToken(user, null);
             return null;
         }
 
@@ -99,31 +135,6 @@ namespace ProjectV.DataAccessLayer.Services.Tokens
             if (userInfo.RefreshToken is not null)
             {
                 await DeleteAsync(userInfo.RefreshToken.Id);
-            }
-        }
-
-        private async Task UpdateUserForTokenIfNeededAsync(RefreshTokenInfo refreshToken)
-        {
-            UserInfo? userInfo = await _userInfoService.FindByIdAsync(refreshToken.UserId);
-            if (userInfo is null)
-            {
-                throw new InvalidOperationException(
-                    $"Trying to add token for non-existed or deleted user '{refreshToken.UserId}'."
-                );
-            }
-
-            if (userInfo.RefreshToken is null)
-            {
-                var userInfoWithToken = new UserInfo(
-                    id: userInfo.Id,
-                    userName: userInfo.UserName,
-                    password: userInfo.Password,
-                    passwordSalt: userInfo.PasswordSalt,
-                    creationTimeUtc: userInfo.CreationTimeUtc,
-                    active: userInfo.Active,
-                    refreshToken: refreshToken
-                );
-                await _userInfoService.UpdateAsync(userInfoWithToken);
             }
         }
     }

@@ -41,7 +41,7 @@ namespace ProjectV.Models.Users
 
         public static bool TryParse(string? rawId, out UserId result)
         {
-            if (Guid.TryParse(rawId, out Guid id))
+            if (Guid.TryParse(rawId, out Guid id) && id != Guid.Empty)
             {
                 result = Wrap(id);
                 return true;

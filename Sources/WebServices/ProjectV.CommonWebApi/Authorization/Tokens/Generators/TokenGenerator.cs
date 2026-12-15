@@ -28,8 +28,7 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Generators
 
         #region ITokenGenerator Implementation
 
-        public async Task<AccessTokenData> GenerateAccessTokenAsync(UserId userId,
-            DateTime utcDateTime)
+        public async Task<AccessTokenData> GenerateAccessTokenAsync(UserId userId, Guid sessionId, DateTime utcDateTime)
         {
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Convert.FromBase64String(_options.SecretKey);
@@ -37,7 +36,8 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Generators
             var claimsIdentity = new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, userId.ToString())
+                    new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()),
+                    new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString()),
                 }
             );
 
@@ -72,7 +72,7 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Generators
             var refreshToken = Convert.ToBase64String(secureRandomBytes);
             var expires = utcDateTime.Add(RefreshTokenExpirationTimeout);
 
-            return new RefreshTokenData(refreshToken, utcDateTime);
+            return new RefreshTokenData(refreshToken, expires);
         }
 
         #endregion

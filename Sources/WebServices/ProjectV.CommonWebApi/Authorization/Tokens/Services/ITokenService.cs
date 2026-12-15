@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using ProjectV.Models.Authorization.Tokens;
 using ProjectV.Models.Users;
 using ProjectV.Models.WebServices.Requests;
@@ -11,8 +12,18 @@ namespace ProjectV.CommonWebApi.Authorization.Tokens.Services
     {
         Task<TokensHolder?> GenerateTokensAsync(UserId userId);
 
+        Task<TokenResponse> RefreshTokensAsync(RefreshTokenRequest request);
+
         Task<ValidateRefreshTokenResponse> ValidateRefreshTokenAsync(RefreshTokenRequest refreshTokenRequest);
 
+        /// <summary>
+        /// Returns true only when this call removes a refresh token.
+        /// </summary>
         Task<bool> DeleteRefreshTokenAsync(UserId userId);
+
+        /// <summary>
+        /// Ends only the named session. A repeat logout succeeds if the user still exists.
+        /// </summary>
+        Task<bool> EndSessionAsync(UserId userId, Guid sessionId);
     }
 }

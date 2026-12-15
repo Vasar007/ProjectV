@@ -20,7 +20,7 @@ namespace ProjectV.Models.WebServices.Requests
 
         public bool HasAnyUserInfo()
         {
-            return UserId != Guid.Empty ||
+            return UserId.GetValueOrDefault() != Guid.Empty ||
                    !string.IsNullOrWhiteSpace(UserName);
         }
     }
