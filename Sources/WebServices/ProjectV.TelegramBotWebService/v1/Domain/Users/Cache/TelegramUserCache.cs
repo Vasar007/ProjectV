@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Acolyte.Assertions;
 using ProjectV.Models.WebServices.Requests;
@@ -7,36 +8,34 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Users.Cache
 {
     public sealed class TelegramUserCache : ITelegramUserCache
     {
-        private readonly ConcurrentDictionary<long, StartJobParamsRequest> _cache = new();
+        private readonly ConcurrentDictionary<TelegramUserKey, StartJobParamsRequest> _cache = new();
 
 
         public TelegramUserCache()
         {
         }
 
-        #region IUserCache Implementation
+        #region ITelegramUserCache Implementation
 
-        public bool TryAddUser(long id, StartJobParamsRequest requestParams)
+        public void StartRequest(TelegramUserKey user)
         {
-            requestParams.ThrowIfNull(nameof(requestParams));
-
-            return _cache.TryAdd(id, requestParams);
+            _cache[user] = new StartJobParamsRequest();
         }
 
-        public bool TryGetUser(long id, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams)
+        public bool TryGetRequest(TelegramUserKey user, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams)
         {
-            return _cache.TryGetValue(id, out jobParams);
+            return _cache.TryGetValue(user, out jobParams);
         }
 
-
-        public bool TryRemoveUser(long id)
+        public bool TryCancelRequest(TelegramUserKey user)
         {
-            return _cache.TryRemove(id, out _);
+            return _cache.TryRemove(user, out _);
         }
 
-        public bool TryRemoveUser(long id, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams)
+        public bool TryTakeRequest(TelegramUserKey user, StartJobParamsRequest request)
         {
-            return _cache.TryRemove(id, out jobParams);
+            request.ThrowIfNull(nameof(request));
+            return _cache.TryRemove(KeyValuePair.Create(user, request));
         }
 
         #endregion

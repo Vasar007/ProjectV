@@ -21,6 +21,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         public List<string> Calls { get; } = new();
         public List<JsonElement> Polls { get; } = new();
         public List<JsonElement> Replies { get; } = new();
+        public Action<JsonElement>? OnReply { get; init; }
         public JsonElement WebhookDeletion { get; private set; }
 
         public Task<CancellationToken> NextPoll => _nextPoll.Task;
@@ -63,6 +64,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
 
                 case "sendMessage":
                     Replies.Add(body);
+                    OnReply?.Invoke(body);
                     return Respond(new
                     {
                         message_id = Replies.Count,

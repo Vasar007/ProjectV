@@ -5,12 +5,12 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Users.Cache
 {
     public interface ITelegramUserCache
     {
-        bool TryAddUser(long id, StartJobParamsRequest jobParams);
+        void StartRequest(TelegramUserKey user);
 
-        bool TryGetUser(long id, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams);
+        bool TryGetRequest(TelegramUserKey user, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams);
 
-        bool TryRemoveUser(long id);
+        bool TryCancelRequest(TelegramUserKey user);
 
-        bool TryRemoveUser(long id, [MaybeNullWhen(false)] out StartJobParamsRequest jobParams);
+        bool TryTakeRequest(TelegramUserKey user, StartJobParamsRequest request);
     }
 }

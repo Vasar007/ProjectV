@@ -87,11 +87,14 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Receivers
 
                 _logger.Info("Got response. Output message to Telegram chat.");
 
-                await botService.SendMessageAsync(
-                    chatId: chatId,
-                    text: CreateResponseMessage(converted),
-                    cancellationToken: cancellationToken
-                );
+                foreach (string message in SplitResponse(CreateResponseMessage(converted)))
+                {
+                    await botService.SendMessageAsync(
+                        chatId: chatId,
+                        text: message,
+                        cancellationToken: cancellationToken
+                    );
+                }
 
                 _logger.Info("Request was processed.");
             }
@@ -153,6 +156,36 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Receivers
             }
 
             return stringBuilder.ToString();
+        }
+
+        private static IEnumerable<string> SplitResponse(string text)
+        {
+            const int messageLimit = 4096;
+            int headerEnd = text.IndexOf('\n');
+            int start = 0;
+            while (text.Length - start > messageLimit)
+            {
+                int end = start + messageLimit;
+                int lineBreak = text.LastIndexOf('\n', end - 1, messageLimit);
+                if (lineBreak > headerEnd)
+                {
+                    end = lineBreak + 1;
+                }
+                else
+                {
+                    // Keep the final newline with its rating and both halves of a surrogate pair together.
+                    end = Math.Min(end, text.Length - Environment.NewLine.Length - 1);
+                    if (char.IsSurrogatePair(text, end - 1))
+                    {
+                        --end;
+                    }
+                }
+
+                yield return text[start..end];
+                start = end;
+            }
+
+            yield return text[start..];
         }
     }
 }
