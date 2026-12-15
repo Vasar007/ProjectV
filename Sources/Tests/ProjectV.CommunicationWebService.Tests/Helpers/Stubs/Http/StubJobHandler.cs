@@ -5,6 +5,8 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ProjectV.CommonWebApi.Models;
+using ProjectV.Models.Internal;
 
 namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
 {
@@ -12,17 +14,91 @@ namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
     {
         public const string LoginPath = "/login";
         public const string ConfigurationPath = "/configuration";
-        public const string ProcessingPath = "/processing";
         public const string FirstToken = "first-access";
         public const string NewToken = "new-access";
 
-        public int Logins { get; private set; }
-        public int ConfigurationRequests { get; private set; }
+        public List<string> RequestUris { get; } = [];
         public List<string?> JobHeaders { get; } = [];
-        public List<string> JobPaths { get; } = [];
-        public Func<Task<HttpResponseMessage>>? LoginAgainAsync { get; set; }
-        public Func<Task<HttpResponseMessage>>? ConfigureAsync { get; set; }
-        public Func<CancellationToken, Task<HttpResponseMessage>> RespondAsync { get; set; } = null!;
+        public bool CancellationObserved { get; private set; }
+
+        private readonly Queue<Func<CancellationToken, Task<HttpResponseMessage>>> _responses = new();
+        private int _logins;
+        private Func<HttpResponseMessage>? _nextLogin;
+        private string? _configurationFailure;
+        private CancellationTokenSource? _caller;
+
+        public void ReturnStatus(HttpStatusCode status)
+        {
+            _responses.Enqueue(_ => Task.FromResult(new HttpResponseMessage(status)));
+        }
+
+        public void ReturnJob(HttpStatusCode status, ServiceStatus result)
+        {
+            ReturnJson(status, new { Metadata = new { ResultStatus = result.ToString() } });
+        }
+
+        public void ReturnError(HttpStatusCode status, string code, string message)
+        {
+            ReturnJson(status, new { ErrorCode = code, ErrorMessage = message });
+        }
+
+        public void ReturnMiddlewareError(HttpStatusCode status, string message)
+        {
+            ReturnJson(status, new ErrorDetails((int) status, message));
+        }
+
+        public void RejectNextLogin(HttpStatusCode status, string code, string message)
+        {
+            _nextLogin = () => JsonResponse(status, new { ErrorCode = code, ErrorMessage = message });
+        }
+
+        public void ReturnReplacementToken(HttpStatusCode status, string? token)
+        {
+            _nextLogin = () => JsonResponse(
+                status,
+                new
+                {
+                    AccessToken = token is null ? null : new { Token = token, ExpiryDateUtc = DateTime.UtcNow.AddHours(1) },
+                }
+            );
+        }
+
+        public void FailConfiguration(string message)
+        {
+            _configurationFailure = message;
+        }
+
+        public void LoseResponse(string message)
+        {
+            _responses.Enqueue(_ => throw new HttpRequestException(message));
+        }
+
+        public void WaitForTimeout()
+        {
+            _responses.Enqueue(WaitForCancellationAsync);
+        }
+
+        public CancellationToken CancelDuringSubmission()
+        {
+            _caller ??= new CancellationTokenSource();
+            _responses.Enqueue(token =>
+            {
+                _caller.Cancel();
+                CancellationObserved = token.IsCancellationRequested;
+                return Task.FromCanceled<HttpResponseMessage>(token);
+            });
+            return _caller.Token;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _caller?.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -34,18 +110,19 @@ namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
                 throw new InvalidOperationException("Expected a POST request.");
             }
 
-            string path = request.RequestUri!.AbsolutePath;
-            switch (path)
+            var uri = request.RequestUri!;
+            RequestUris.Add(uri.AbsoluteUri);
+            switch (uri.AbsolutePath)
             {
                 case LoginPath:
-                    ++Logins;
-                    if (Logins > 1 && LoginAgainAsync is not null)
+                    ++_logins;
+                    if (_logins > 1 && _nextLogin is not null)
                     {
-                        return LoginAgainAsync();
+                        return Task.FromResult(_nextLogin());
                     }
 
                     var now = DateTime.UtcNow;
-                    string token = Logins == 1 ? FirstToken : NewToken;
+                    string token = _logins == 1 ? FirstToken : NewToken;
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                     {
                         Content = JsonContent.Create(new
@@ -56,10 +133,9 @@ namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
                     });
 
                 case ConfigurationPath:
-                    ++ConfigurationRequests;
-                    if (ConfigureAsync is not null)
+                    if (_configurationFailure is not null)
                     {
-                        return ConfigureAsync();
+                        throw new HttpRequestException(_configurationFailure);
                     }
 
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -68,9 +144,32 @@ namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
                     });
 
                 default:
-                    JobPaths.Add(path);
                     JobHeaders.Add(request.Headers.Authorization?.ToString());
-                    return RespondAsync(cancellationToken);
+                    return _responses.Dequeue()(cancellationToken);
+            }
+        }
+
+        private void ReturnJson(HttpStatusCode status, object body)
+        {
+            _responses.Enqueue(_ => Task.FromResult(JsonResponse(status, body)));
+        }
+
+        private static HttpResponseMessage JsonResponse(HttpStatusCode status, object body)
+        {
+            return new HttpResponseMessage(status) { Content = JsonContent.Create(body) };
+        }
+
+        private async Task<HttpResponseMessage> WaitForCancellationAsync(CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                throw new InvalidOperationException();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                CancellationObserved = true;
+                throw;
             }
         }
     }
