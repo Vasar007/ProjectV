@@ -1,14 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.Http;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using Microsoft.Extensions.DependencyInjection;
-using ProjectV.Configuration.Options;
 using ProjectV.Core.DependencyInjection;
-using ProjectV.Core.Tests.Helpers.Stubs.Http;
+using ProjectV.Core.Tests.Helpers.Http;
 using ProjectV.Core.Tests.TestCases;
 using ProjectV.Tests;
 using ProjectV.Tests.Cases;
@@ -29,10 +26,11 @@ namespace ProjectV.Core.Tests.Net
         public void AddHttpClientWithOptions_RejectsEachMissingArgument()
         {
             // Arrange.
-            var services = new ServiceCollection();
+            var services = HttpRetryFixture.CreateServices();
+            var options = HttpRetryFixture.CreateOptions(retries: 0, TimeSpan.Zero);
             var cases = new List<NullArgumentCase>
             {
-                new(() => ServiceCollectionExtensions.AddHttpClientWithOptions(null!, CreateOptions(0)), "services"),
+                new(() => ServiceCollectionExtensions.AddHttpClientWithOptions(null!, options), "services"),
                 new(() => services.AddHttpClientWithOptions(null!), "options"),
             };
 
@@ -49,20 +47,22 @@ namespace ProjectV.Core.Tests.Net
         {
             // Arrange.
             var sample = testCase.Value;
-            var options = CreateOptions(sample.Retries);
-            using var handler = CreateHandler(
-                attempt => attempt <= sample.Failures ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK
+            using var fixture = HttpRetryFixture.WithFailures(
+                sample.Retries,
+                TimeSpan.Zero,
+                sample.Failures,
+                failure: HttpStatusCode.ServiceUnavailable,
+                then: HttpStatusCode.OK
             );
-            using var provider = CreateProvider(options, handler);
-            using var client = CreateClient(provider, options);
 
             // Act.
-            using var response = await client.GetAsync(ProbeUrl);
+            using var response = await fixture.Client.GetAsync(ProbeUrl);
 
             // Assert.
             using var scope = new AssertionScope();
+            fixture.RegisteredName.Should().Be(HttpRetryFixture.ClientName);
             response.StatusCode.Should().Be(sample.ExpectedStatus);
-            handler.Attempts.Should().Be(sample.ExpectedAttempts);
+            fixture.Attempts.Should().Be(sample.ExpectedAttempts);
         }
 
         [Theory]
@@ -72,69 +72,31 @@ namespace ProjectV.Core.Tests.Net
         public async Task AddHttpClientWithOptions_DoesNotRetryNonTransientResponses(HttpStatusCode status)
         {
             // Arrange.
-            var options = CreateOptions(retries: 3);
-            using var handler = CreateHandler(_ => status);
-            using var provider = CreateProvider(options, handler);
-            using var client = CreateClient(provider, options);
+            using var fixture = HttpRetryFixture.WithResponse(retries: 3, TimeSpan.Zero, status);
 
             // Act.
-            using var response = await client.GetAsync(ProbeUrl);
+            using var response = await fixture.Client.GetAsync(ProbeUrl);
 
             // Assert.
             using var scope = new AssertionScope();
+            fixture.RegisteredName.Should().Be(HttpRetryFixture.ClientName);
             response.StatusCode.Should().Be(status);
-            handler.Attempts.Should().Be(1);
+            fixture.Attempts.Should().Be(1);
         }
 
         [Fact]
         public async Task AddHttpClientWithOptions_RetriesAReadAfterTimeout()
         {
             // Arrange.
-            var options = CreateOptions(retries: 1);
-            using var handler = CreateHandler(attempt => attempt == 1 ? throw new TimeoutException() : HttpStatusCode.OK);
-            using var provider = CreateProvider(options, handler);
-            using var client = CreateClient(provider, options);
+            using var fixture = HttpRetryFixture.WithTimeout(retries: 1, TimeSpan.Zero, then: HttpStatusCode.OK);
 
             // Act.
-            using var response = await client.GetAsync(ProbeUrl);
+            using var response = await fixture.Client.GetAsync(ProbeUrl);
 
             // Assert.
+            fixture.RegisteredName.Should().Be(HttpRetryFixture.ClientName);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            handler.Attempts.Should().Be(2);
+            fixture.Attempts.Should().Be(2);
         }
-
-        #region Helper Methods
-
-        private static HttpClientOptions CreateOptions(int retries)
-        {
-            return new HttpClientOptions
-            {
-                HttpClientDefaultName = "retry-client",
-                RetryCountOnFailed = retries,
-                RetryTimeoutOnFailed = TimeSpan.Zero,
-            };
-        }
-
-        private static StubHttpMessageHandler CreateHandler(Func<int, HttpStatusCode> status)
-        {
-            return new StubHttpMessageHandler(attempt => new HttpResponseMessage(status(attempt)));
-        }
-
-        private static ServiceProvider CreateProvider(HttpClientOptions options, HttpMessageHandler handler)
-        {
-            var services = new ServiceCollection();
-            var builder = services.AddHttpClientWithOptions(options);
-            builder.Name.Should().Be(options.HttpClientDefaultName);
-            builder.ConfigurePrimaryHttpMessageHandler(() => handler);
-            return services.BuildServiceProvider();
-        }
-
-        private static HttpClient CreateClient(ServiceProvider provider, HttpClientOptions options)
-        {
-            var factory = provider.GetRequiredService<IHttpClientFactory>();
-            return factory.CreateClient(options.HttpClientDefaultName);
-        }
-
-        #endregion
     }
 }
