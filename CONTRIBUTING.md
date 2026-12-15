@@ -14,38 +14,65 @@ ProjectV follows a **GitHub-Milestone-driven** development process:
   - `phase-NN/<short-name>` — for the work of a numbered phase (e.g., `phase-02/refactor-pipeline`). Short-lived per-task worktree branches extend this: `phase-NN/<short-name>/<task-short>`. Delete worktree branches after they merge back to the phase branch.
   - `feature/<short-name>` — for standalone feature work outside a numbered phase (e.g., `feature/admin-portal`, `feature/oauth-flow`).
   - `master` — the only long-lived non-feature branch.
-  - Branches that do not match `phase-**` or `feature/**` (e.g., `wip/something`, `tmp/scratch`) will **not** trigger CI. That is intentional.
+  - See [CI Scope](#ci-scope) for the difference between a push and a pull request.
 - **Note:** The `develop` branch was retired with Phase 1 (`v0.9.7`). `master` is the only long-lived branch on the remote.
 
 ## Branch Protection
 
-The following rules are enforced on `master`:
+Open a pull request for changes to `master`. GitHub requires the Linux
+and Windows builds, CodeQL and resolution of review conversations.
+Check the merge box on the pull request for the current requirements.
+GitHub blocks force pushes to `master`.
 
-- **No direct pushes.** All changes must arrive via a Pull Request.
-- **Required status checks before merge:**
-  - Build / ubuntu-latest (GitHub Actions `build.yml`)
-  - Build / windows-latest (GitHub Actions `build.yml`)
-  - CodeQL
-- **Up-to-date requirement:** Branches must be up-to-date with `master` before merge (strict mode).
-- **Linear history:** Squash merge or rebase merge only. Merge commits are not permitted.
-- **Force-push blocked.**
-- **Self-approval allowed:** As a solo maintainer, the author may merge their own PR after all required status checks pass. A required reviewer count is not enforced.
+Keep the branch up to date with `master` and use a squash or rebase
+merge to keep the history linear. These are project conventions.
 
 ## CI Scope
 
-CI runs automatically when the branch name matches the contract defined above:
+GitHub Actions checks the branch you push to or the **target** of a pull
+request. Both workflows cover `master`, `phase-**` and `feature/**`.
+For example, a push to `wip/example` skips CI. A pull request from that
+branch to `master` starts CI.
 
-| Event | Branches covered |
-|-------|-----------------|
-| `push` | `master`, `phase-**`, `feature/**` |
-| `pull_request` (base branch) | `master`, `phase-**`, `feature/**` |
-| CodeQL weekly cron | `master` (scheduled, Sundays 03:00 UTC) |
+```mermaid
+flowchart TD
+    Change["Push or pull request"] --> Match{"Branch in scope?"}
+    Match -->|No| Skip["No run for this event"]
+    Match -->|Yes| Build["Build in Release and check formatting"]
+    Match -->|Yes| Scan["CodeQL on Windows"]
+    Schedule["Weekly schedule"] --> Scan
+    Build --> Linux["Linux: C# suites and separate F# tests"]
+    Build --> Windows["Windows: desktop build and tests without Docker"]
+    Linux --> Report["C# coverage summary and report"]
+```
 
-**Workflows triggered:**
-- **`build.yml`** — Linux + Windows build matrix (restore, build, format check, tests).
-- **`codeql-analysis.yml`** — C# static analysis on Windows (plus the cron schedule).
+### Find the failing check
 
-Branches that do not match the above patterns (e.g., `wip/something`, `tmp/scratch`) will **not** trigger CI. Name branches per the contract to get CI coverage.
+Open the [Build run][build-runs] for the commit. The [build workflow][build-file]
+defines the commands and test filters. Use the [local commands](#build-and-test-commands)
+to reproduce a failure.
+
+| Check | What to inspect |
+| --- | --- |
+| Linux | C# unit, integration and contract tests run separately. The integration tests can start PostgreSQL in Docker. F# has its own step. |
+| Windows | The desktop solution adds the WPF build. The test step runs the main solution and excludes cases that need Docker. |
+| [CodeQL][codeql-file] | The C# scan builds the desktop solution on Windows. The weekly scan runs independently of the build matrix. |
+
+For coverage, read the Linux job summary. Download `coverage-report`,
+extract it and open `index.html` for line details. If a test step failed,
+the report can be incomplete. It covers the C# suites only.
+
+### What happens after a merge
+
+A merge into `master` starts another build and scan for the merged commit.
+The [workflows](.github/workflows) stop at validation and reporting.
+They do not deploy an application, publish a NuGet package or create a
+GitHub release. See [Releases](https://github.com/Vasar007/ProjectV/releases)
+for published versions.
+
+[build-runs]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
+[build-file]: .github/workflows/build.yml
+[codeql-file]: .github/workflows/codeql-analysis.yml
 
 ## Build and Test Commands
 
@@ -115,7 +142,7 @@ ProjectV uses a structured issue→branch→work→pr→review→merge workflow 
 Every Issue and PR **must** have the following fields set (mandatory, not recommended):
 
 | Field | Purpose | Example |
-|-------|---------|---------|
+| ----- | ------- | ------- |
 | **Assignee** | Owner of the work. | `Vasar007` (default and required). |
 | **Labels** | Categorization. Every issue must have exactly one `type:` label, one or two `area:` labels, and exactly one `priority:` label. The `priority:` label is one of `priority: Blocker`, `priority: Critical`, `priority: High`, `priority: Medium` or `priority: Low`. A `status:` label is optional. A closed issue that was done must have `status: Resolved`. | `type: Code Maintenance` + `area: Dependencies` + `area: Tests` + `priority: Medium`. |
 | **Milestone** | Release scope. Use the next open milestone (e.g., `v0.9.8`) for in-flight work; closed milestones for already-released work (assigned via API where `gh` CLI refuses closed milestones). | `v0.9.8`. |

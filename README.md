@@ -34,10 +34,9 @@ Use the [test map][tests] to find coverage by area and the main gaps.
 The [scenario guide][scenarios] shows how to run authentication and
 Telegram tests locally.
 
-Open a [Build run][build] for the coverage summary. For line details,
-download the `coverage-report` artifact, extract it and open `index.html`.
+See [CI and releases](CONTRIBUTING.md#ci-scope) to find the coverage
+report, diagnose a failed check or see what happens after a merge.
 
-[build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml
 [scenarios]: Docs/Testing/Scenarios/projectv-scenario-tests-overview.md
 [tests]: Docs/Testing/Coverage/test-coverage.md
 
