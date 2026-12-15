@@ -12,7 +12,28 @@ namespace ProjectV.IO.Input.File
         public static IEnumerable<string> Read(string path, string title, string? status = null)
         {
             string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+            if (separator != "," && HasCommaHeaders(path, title, status))
+            {
+                separator = ",";
+            }
+
             return ReadTitles(path, separator, title, status).Where(name => !string.IsNullOrEmpty(name)).Distinct();
+        }
+
+        private static bool HasCommaHeaders(string path, string title, string? status)
+        {
+            try
+            {
+                // A quoted column name can span lines or contain the regional separator.
+                using var reader = new StreamReader(path);
+                using var csv = CsvReader.Create(reader, new CsvReaderOptions { Separator = ',' });
+                return csv.Headers.Count > 1 && csv.TryGetFieldIndex(title, out _) &&
+                    (status is null || csv.TryGetFieldIndex(status, out _));
+            }
+            catch (CsvFormatException)
+            {
+                return false;
+            }
         }
 
         private static IEnumerable<string> ReadTitles(string path, string separator, string title, string? status)
