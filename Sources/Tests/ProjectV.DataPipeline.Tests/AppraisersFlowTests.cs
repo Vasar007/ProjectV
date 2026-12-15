@@ -1,10 +1,8 @@
 ﻿using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Threading.Tasks.Dataflow;
 using AwesomeAssertions;
+using ProjectV.DataPipeline.Tests.Helpers;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
 using Xunit;
@@ -18,29 +16,24 @@ namespace ProjectV.DataPipeline.Tests
         private const double SecondScore = 8.25;
         private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-        private readonly ConcurrentBag<BasicInfo> _ratedItems = new();
-        private readonly BasicInfo _basic;
-        private readonly OmdbMovieInfo _omdb;
-        private readonly TmdbMovieInfo _tmdb;
+        private readonly AppraisersFlowFixture _fixture = new();
 
         public AppraisersFlowTests()
         {
-            _basic = new BasicInfo(1, "Orbit", 12, 4.5);
-            _omdb = new OmdbMovieInfo(2, "Moon", 20, 6, "Space", DateTime.UnixEpoch, 70, "PG", [], "moon.jpg");
-            _tmdb = new TmdbMovieInfo(3, "Sun", 30, 9, "Stars", DateTime.UnixEpoch, 8, false, [], "sun.jpg");
         }
 
         [Fact]
         public async Task ProcessAsync_BaseItemDoesNotReachDerivedAppraiser()
         {
             // Arrange.
-            var flow = new AppraisersFlow([CreateAppraiser<TmdbMovieInfo>(FirstScore)]);
+            var flow = new AppraisersFlow([_fixture.CreateAppraiser<TmdbMovieInfo>(FirstScore)]);
+            using var output = new FlowOutput<RatingDataContainer>(flow.OutputBlock);
 
             // Act.
-            var ratings = await ProcessAsync(flow, [_basic]);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([_fixture.Basic]), Timeout);
 
             // Assert.
-            _ratedItems.Should().BeEmpty();
+            _fixture.RatedItems.Should().BeEmpty();
             ratings.Should().BeEmpty();
         }
 
@@ -51,34 +44,36 @@ namespace ProjectV.DataPipeline.Tests
             const double generalScore = 5.25;
             var flow = new AppraisersFlow(
                 [
-                    CreateAppraiser<BasicInfo>(generalScore),
-                    CreateAppraiser<TmdbMovieInfo>(FirstScore),
-                    CreateAppraiser<TmdbMovieInfo>(SecondScore),
+                    _fixture.CreateAppraiser<BasicInfo>(generalScore),
+                    _fixture.CreateAppraiser<TmdbMovieInfo>(FirstScore),
+                    _fixture.CreateAppraiser<TmdbMovieInfo>(SecondScore),
                 ]
             );
+            using var output = new FlowOutput<RatingDataContainer>(flow.OutputBlock);
 
             // Act.
-            var ratings = await ProcessAsync(flow, [_tmdb]);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([_fixture.Tmdb]), Timeout);
 
             // Assert.
             var scores = ratings.Select(rating => rating.RatingValue);
             scores.Should().BeEquivalentTo(new[] { generalScore, FirstScore, SecondScore });
-            ratings.Should().OnlyContain(rating => ReferenceEquals(rating.DataHandler, _tmdb));
+            ratings.Should().OnlyContain(rating => ReferenceEquals(rating.DataHandler, _fixture.Tmdb));
         }
 
         [Fact]
         public async Task ProcessAsync_UnmatchedMovieDoesNotBlockLaterMatch()
         {
             // Arrange.
-            var flow = new AppraisersFlow([CreateAppraiser<TmdbMovieInfo>(FirstScore)]);
+            var flow = new AppraisersFlow([_fixture.CreateAppraiser<TmdbMovieInfo>(FirstScore)]);
+            using var output = new FlowOutput<RatingDataContainer>(flow.OutputBlock);
 
             // Act.
-            var ratings = await ProcessAsync(flow, [_omdb, _tmdb]);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([_fixture.Omdb, _fixture.Tmdb]), Timeout);
 
             // Assert.
-            _ratedItems.Should().ContainSingle().Which.Should().BeSameAs(_tmdb);
+            _fixture.RatedItems.Should().ContainSingle().Which.Should().BeSameAs(_fixture.Tmdb);
             var rating = ratings.Should().ContainSingle().Which;
-            rating.DataHandler.Should().BeSameAs(_tmdb);
+            rating.DataHandler.Should().BeSameAs(_fixture.Tmdb);
             rating.RatingValue.Should().Be(FirstScore);
         }
 
@@ -87,36 +82,13 @@ namespace ProjectV.DataPipeline.Tests
         {
             // Arrange.
             var flow = new AppraisersFlow([]);
+            using var output = new FlowOutput<RatingDataContainer>(flow.OutputBlock);
 
             // Act.
-            var ratings = await ProcessAsync(flow, [_tmdb]);
+            var ratings = await output.CollectAsync(flow.ProcessAsync([_fixture.Tmdb]), Timeout);
 
             // Assert.
             ratings.Should().BeEmpty();
         }
-
-        #region Helper Methods
-
-        private Funcotype CreateAppraiser<T>(double score) where T : BasicInfo
-        {
-            RatingDataContainer Rate(BasicInfo item)
-            {
-                _ratedItems.Add(item);
-                return new RatingDataContainer(item, score, Guid.Empty);
-            }
-
-            return new Funcotype(Rate, typeof(T));
-        }
-
-        private static async Task<List<RatingDataContainer>> ProcessAsync(AppraisersFlow flow, BasicInfo[] items)
-        {
-            var ratings = new List<RatingDataContainer>();
-            var sink = new ActionBlock<RatingDataContainer>(ratings.Add);
-            flow.OutputBlock.LinkTo(sink, new DataflowLinkOptions { PropagateCompletion = true });
-            await Task.WhenAll(flow.ProcessAsync(items), sink.Completion).WaitAsync(Timeout);
-            return ratings;
-        }
-
-        #endregion
     }
 }
