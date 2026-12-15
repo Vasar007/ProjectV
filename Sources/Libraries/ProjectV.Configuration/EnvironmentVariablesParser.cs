@@ -24,7 +24,7 @@ namespace ProjectV
         /// Specifies the target where the variable is located.
         /// </summary>
         private static EnvironmentVariableTarget DefaultVariableTarget { get; } =
-            EnvironmentVariableTarget.User;
+            OperatingSystem.IsWindows() ? EnvironmentVariableTarget.User : EnvironmentVariableTarget.Process;
 
         private static StringSplitOptions DefaultStringSplitOptions { get; } =
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
@@ -167,7 +167,7 @@ namespace ProjectV
             // If not found or it is the last character in the string.
             if (indexOfSeparator == Constants.NotFoundIndex || rawKeyValuePair.Length - 1 == indexOfSeparator)
             {
-                throw new InvalidOperationException($"Environment variable has invalid format: '{rawKeyValuePair}'.");
+                throw new InvalidOperationException("The environment variable contains an invalid entry.");
             }
 
             var key = rawKeyValuePair[..indexOfSeparator];
