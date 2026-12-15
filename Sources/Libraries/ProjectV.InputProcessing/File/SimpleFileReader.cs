@@ -1,10 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using Acolyte.Assertions;
-using CsvHelper;
-using CsvHelper.Configuration;
 using FileHelpers;
 using ProjectV.Logging;
 
@@ -78,31 +75,7 @@ namespace ProjectV.IO.Input.File
         {
             _logger.Info($"Reading CSV file \"{filename}\".");
 
-            // Use HashSet to avoid duplicated data which can produce errors in further work.
-            var result = new HashSet<string>();
-
-            var csvConfig = new CsvConfiguration(CultureInfo.CurrentCulture)
-            {
-                HasHeaderRecord = true
-            };
-
-            using var reader = new StreamReader(filename);
-            using var csv = new CsvReader(reader, csvConfig);
-
-            if (!csv.Read() || !csv.ReadHeader())
-            {
-                throw new InvalidDataException("CSV file doesn't contain header!");
-            }
-            while (csv.Read())
-            {
-                string? thingName = csv[_thingNameHeader];
-                if (string.IsNullOrEmpty(thingName)) continue;
-
-                if (result.Add(thingName))
-                {
-                    yield return thingName;
-                }
-            }
+            return CsvTitleReader.Read(filename, _thingNameHeader);
         }
 
         #endregion

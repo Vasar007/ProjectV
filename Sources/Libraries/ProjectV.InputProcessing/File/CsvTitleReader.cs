@@ -1,0 +1,69 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using CsvHelper;
+
+namespace ProjectV.IO.Input.File
+{
+    internal static class CsvTitleReader
+    {
+        public static IEnumerable<string> Read(string path, string title, string? status = null)
+        {
+            string separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
+            return ReadTitles(path, separator, title, status).Where(name => !string.IsNullOrEmpty(name)).Distinct();
+        }
+
+        private static IEnumerable<string> ReadTitles(string path, string separator, string title, string? status)
+        {
+            using var reader = OpenReader(path, separator, out char delimiter);
+            var options = new CsvReaderOptions
+            {
+                Separator = delimiter,
+                MalformedData = CsvMalformedDataHandling.Throw,
+                MissingField = CsvMissingFieldHandling.Throw,
+            };
+
+            using var csv = CsvReader.Create(reader, options);
+            if (csv.Headers.Count == 0)
+            {
+                throw new InvalidDataException("The CSV file has no header.");
+            }
+
+            while (csv.Read())
+            {
+                if (status is null || string.IsNullOrEmpty(csv.GetString(status)))
+                {
+                    string name = csv.GetString(title);
+                    yield return separator.Length == 1 && separator[0] == delimiter
+                        ? name
+                        : name.Replace(delimiter.ToString(), separator, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        private static TextReader OpenReader(string path, string separator, out char delimiter)
+        {
+            if (separator is [var value] && char.IsAscii(value))
+            {
+                delimiter = value;
+                return new StreamReader(path);
+            }
+
+            // CsvHelper needs an ASCII delimiter. Use a character absent from the source
+            // so that quoted titles can recover the original separator without ambiguity.
+            string text = System.IO.File.ReadAllText(path);
+            foreach (char candidate in "\u001f\u001e\u001d\u001c\t")
+            {
+                if (!text.Contains(candidate))
+                {
+                    delimiter = candidate;
+                    return new StringReader(text.Replace(separator, candidate.ToString(), StringComparison.Ordinal));
+                }
+            }
+
+            throw new InvalidDataException("No unused delimiter is available for this CSV file.");
+        }
+    }
+}

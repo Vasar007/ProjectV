@@ -48,6 +48,144 @@ namespace ProjectV.InputProcessing.Tests
             }
         }
 
+        [Theory]
+        [ClassData(typeof(CsvTitleSelectionCases))]
+        public void ReadThingNames_PreservesTheRegionalSeparatorInsideAQuotedTitle(
+            TestCase<CsvTitleSelection> testCase
+        )
+        {
+            // Arrange.
+            var reader = CreateReader(testCase.Value.FilterByStatus);
+            var previousCulture = CultureInfo.CurrentCulture;
+            var culture = (CultureInfo) CultureInfo.InvariantCulture.Clone();
+            culture.TextInfo.ListSeparator = "؛";
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                File.WriteAllText(path, "Status؛Thing Name\n؛\"Moon؛ Part 1\"\n؛\n؛\"Moon؛ Part 1\"\nWatched؛Dune\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                var expected = testCase.Value.FilterByStatus
+                    ? new[] { "Moon؛ Part 1" }
+                    : new[] { "Moon؛ Part 1", "Dune" };
+                titles.Should().Equal(expected);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_PreservesBlankLinesAndRejectsStrayQuotesWithARegionalSeparator()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: true);
+            var previousCulture = CultureInfo.CurrentCulture;
+            var culture = (CultureInfo) CultureInfo.InvariantCulture.Clone();
+            culture.TextInfo.ListSeparator = "؛";
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = culture;
+                File.WriteAllText(path, "Status؛Thing Name\n؛\"A\n\nB\"\n؛\"A\nB\"\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+                File.WriteAllText(path, "Status؛Thing Name\n؛Moon\"foo\n");
+                Action malformed = () => reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                titles.Should().Equal("A\n\nB", "A\nB");
+                malformed.Should().ThrowExactly<CsvHelper.CsvFormatException>();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_PreservesAQuotedSemicolonInARegionalFile()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: true);
+            var previousCulture = CultureInfo.CurrentCulture;
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                File.WriteAllText(path, "Status;Thing Name\n;\"Moon; Part 1\"\nWatched;Dune\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                titles.Should().Equal("Moon; Part 1");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_RejectsAnUnclosedQuotedTitle()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: false);
+            string path = CreateCsvFile();
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                File.WriteAllText(path, "Status,Thing Name\n,Moon\n,\"Dune\n,Arrival\n");
+
+                // Act.
+                Action read = () => reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                read.Should().ThrowExactly<CsvHelper.CsvFormatException>();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void ReadThingNames_RejectsAMissingStatusField()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: true);
+            string path = CreateCsvFile();
+            var previousCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                File.WriteAllText(path, "Thing Name,Status\nDune\n");
+
+                // Act.
+                Action read = () => reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                read.Should().ThrowExactly<IndexOutOfRangeException>();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
         #endregion
 
         #region Helper Methods
