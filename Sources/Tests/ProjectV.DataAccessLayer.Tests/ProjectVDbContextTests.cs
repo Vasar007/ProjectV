@@ -4,6 +4,7 @@ using AwesomeAssertions.Execution;
 using Microsoft.EntityFrameworkCore;
 using ProjectV.DataAccessLayer.Services.Tokens.Models;
 using ProjectV.DataAccessLayer.Services.Users.Models;
+using ProjectV.DataAccessLayer.Tests.Helpers;
 using ProjectV.DataAccessLayer.Tests.Helpers.Generators.Users;
 using Xunit;
 
@@ -22,7 +23,7 @@ namespace ProjectV.DataAccessLayer.Tests
         public void Add_UserWithRefreshToken_TracksOnlyTheUser()
         {
             // Arrange.
-            using var context = CreateContext();
+            using var context = DatabaseContextFactory.CreateForTracking();
             var userId = Guid.NewGuid();
             var token = CreateToken(userId);
             var user = CreateUser(userId, token);
@@ -41,7 +42,7 @@ namespace ProjectV.DataAccessLayer.Tests
         public void Add_SeparateToken_PreservesTheOwnerAndTokenIds()
         {
             // Arrange.
-            using var context = CreateContext();
+            using var context = DatabaseContextFactory.CreateForTracking();
             var userId = Guid.NewGuid();
             var token = CreateToken(userId);
 
@@ -58,12 +59,6 @@ namespace ProjectV.DataAccessLayer.Tests
         #endregion
 
         #region Helper Methods
-
-        private static ProjectVDbContext CreateContext()
-        {
-            // EF builds the Npgsql model without opening a connection.
-            return new ProjectVDbContext(new DatabaseOptions("Host=localhost", canUseDatabase: true));
-        }
 
         private static RefreshTokenDbInfo CreateToken(Guid userId)
         {

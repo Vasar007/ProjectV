@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using ProjectV.DataAccessLayer.Tests.Helpers;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -30,8 +31,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Infrastructure
 
         public ProjectVDbContext CreateContext()
         {
-            var options = new DatabaseOptions(_database.GetConnectionString(), canUseDatabase: true);
-            return new ProjectVDbContext(options);
+            return DatabaseContextFactory.Create(_database.GetConnectionString());
         }
 
         public async Task DisposeAsync()

@@ -10,6 +10,8 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Infrastructure
 
         protected ProjectVDbContext Context { get; }
 
+        protected DataAccessLayerMapper Mapper { get; } = new DataAccessLayerMapper();
+
         protected DatabaseTestBase(PostgresFixture fixture)
         {
             Context = fixture.CreateContext();

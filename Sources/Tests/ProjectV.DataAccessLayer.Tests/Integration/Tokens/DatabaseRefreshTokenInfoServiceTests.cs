@@ -22,7 +22,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Tokens
         public DatabaseRefreshTokenInfoServiceTests(PostgresFixture fixture)
             : base(fixture)
         {
-            _tokens = new DatabaseRefreshTokenInfoService(Context, new DataAccessLayerMapper());
+            _tokens = new DatabaseRefreshTokenInfoService(Context, Mapper);
         }
 
         [Fact]

@@ -19,7 +19,7 @@ namespace ProjectV.DataAccessLayer.Tests.Integration.Jobs
         public DatabaseJobInfoServiceTests(PostgresFixture fixture)
             : base(fixture)
         {
-            _jobs = new DatabaseJobInfoService(Context, new DataAccessLayerMapper());
+            _jobs = new DatabaseJobInfoService(Context, Mapper);
         }
 
         [Fact]
