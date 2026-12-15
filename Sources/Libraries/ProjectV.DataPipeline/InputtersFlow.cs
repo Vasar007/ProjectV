@@ -57,6 +57,7 @@ namespace ProjectV.DataPipeline
             {
                 _inputBroadcaster.LinkTo(inputFlow);
                 inputFlow.LinkTo(_resultTransformer, FilterInputData);
+                inputFlow.LinkLeftToNull();
 
                 _resultTransformer.RegisterDependency(inputFlow);
                 RegisterChild(inputFlow);
