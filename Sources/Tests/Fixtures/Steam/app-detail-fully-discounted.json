@@ -1,0 +1,30 @@
+{
+  "730": {
+    "success": true,
+    "data": {
+      "type": "game",
+      "name": "Synthetic Game Alpha",
+      "steam_appid": 730,
+      "required_age": 16,
+      "is_free": false,
+      "short_description": "A game with a discount.",
+      "header_image": "https://example.test/header.jpg",
+      "price_overview": {
+        "currency": "USD",
+        "initial": 1900,
+        "final": 0,
+        "discount_percent": 100,
+        "initial_formatted": "$19.00",
+        "final_formatted": "$0.00"
+      },
+      "genres": [
+        { "id": "1", "description": "Action" },
+        { "id": "2", "description": "Adventure" }
+      ],
+      "release_date": {
+        "coming_soon": false,
+        "date": "21 Aug 2012"
+      }
+    }
+  }
+}

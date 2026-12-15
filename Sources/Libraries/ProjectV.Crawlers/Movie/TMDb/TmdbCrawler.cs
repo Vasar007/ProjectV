@@ -73,9 +73,12 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         /// <inheritdoc />
         public async IAsyncEnumerable<BasicInfo> GetResponse(string entityName, bool outputResults)
         {
-            TmdbServiceConfiguration.SetServiceConfigurationOnce(
-                await GetServiceConfiguration(outputResults)
-            );
+            if (!TmdbServiceConfiguration.HasValue)
+            {
+                TmdbServiceConfiguration.SetServiceConfigurationOnce(
+                    await GetServiceConfiguration(outputResults)
+                );
+            }
 
             TmdbSearchContainer? response = await _tmdbClient.TrySearchMovieAsync(entityName);
 

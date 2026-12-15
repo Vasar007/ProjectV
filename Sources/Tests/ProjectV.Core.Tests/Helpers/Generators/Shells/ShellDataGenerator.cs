@@ -1,12 +1,16 @@
-﻿using ProjectV.Appraisers;
+﻿using System;
+using ProjectV.Appraisers;
 using ProjectV.Crawlers;
 using ProjectV.IO.Input;
 using ProjectV.IO.Output;
+using ProjectV.Models.Data;
 
 namespace ProjectV.Core.Tests.Helpers.Generators.Shells
 {
     internal sealed class ShellDataGenerator
     {
+        public const string DefaultOutputName = "output";
+
         public static ShellDataGenerator Instance { get; } = new();
 
         private ShellDataGenerator()
@@ -46,7 +50,23 @@ namespace ProjectV.Core.Tests.Helpers.Generators.Shells
 
         public OutputManager CreateOutputManager()
         {
-            return new OutputManager("output");
+            return new OutputManager(DefaultOutputName);
+        }
+
+        public TmdbMovieInfo CreateMovie(string title, double popularity)
+        {
+            return new TmdbMovieInfo(
+                thingId: 37,
+                title: title,
+                voteCount: 80,
+                voteAverage: 6.25,
+                overview: "A space flight",
+                releaseDate: new DateTime(2018, 3, 10),
+                popularity: popularity,
+                adult: false,
+                genreIds: [12],
+                posterPath: "/orbit.jpg"
+            );
         }
     }
 }
