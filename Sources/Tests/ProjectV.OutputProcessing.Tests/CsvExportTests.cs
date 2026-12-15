@@ -6,23 +6,16 @@ using AwesomeAssertions;
 using ProjectV.IO.Output.File;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
+using ProjectV.Tests.Files;
 using Xunit;
 
 namespace ProjectV.OutputProcessing.Tests
 {
     [Trait("Category", "Integration")]
-    public sealed class CsvExportTests : IDisposable
+    public sealed class CsvExportTests
     {
-        private readonly CultureInfo _previousCulture = CultureInfo.CurrentCulture;
-
         public CsvExportTests()
         {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-        }
-
-        public void Dispose()
-        {
-            CultureInfo.CurrentCulture = _previousCulture;
         }
 
         #region SaveResults Tests
@@ -33,8 +26,8 @@ namespace ProjectV.OutputProcessing.Tests
             // Arrange.
             const string quotedTitle = "\"Crocodile\" Dundee, Part II";
             const string plainTitle = "Arrival";
+            using var csv = new CsvTestScope(CultureInfo.GetCultureInfo("de-DE"));
             var writer = new LocalFileWriter();
-            string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.csv");
             RatingDataContainer[][] ratings =
             [
                 [CreateRating(1, quotedTitle, 8.5), CreateRating(2, plainTitle, 4.75)],
@@ -42,23 +35,16 @@ namespace ProjectV.OutputProcessing.Tests
                 [CreateRating(1, quotedTitle, 9.25)],
             ];
 
-            try
-            {
-                // Act.
-                bool saved = writer.SaveResults(ratings, path);
+            // Act.
+            bool saved = writer.SaveResults(ratings, csv.FilePath);
 
-                // Assert.
-                saved.Should().BeTrue();
-                File.ReadAllLines(path).Should().Equal(
-                    "Thing Name,Rating Value",
-                    "\"\"\"Crocodile\"\" Dundee, Part II\",8.5| 7.125| 9.25",
-                    $"\"{plainTitle}\",4.75"
-                );
-            }
-            finally
-            {
-                File.Delete(path);
-            }
+            // Assert.
+            saved.Should().BeTrue();
+            File.ReadAllLines(csv.FilePath).Should().Equal(
+                "Thing Name,Rating Value",
+                "\"\"\"Crocodile\"\" Dundee, Part II\",8.5| 7.125| 9.25",
+                $"\"{plainTitle}\",4.75"
+            );
         }
 
         #endregion
@@ -69,6 +55,7 @@ namespace ProjectV.OutputProcessing.Tests
         public void StringToField_ReadsDecimalPointsWhenTheRegionUsesDecimalCommas()
         {
             // Arrange.
+            using var csv = new CsvTestScope(CultureInfo.GetCultureInfo("de-DE"));
             var converter = new RatingValueConverter();
 
             // Act.
