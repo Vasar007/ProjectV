@@ -2,13 +2,12 @@
 using Acolyte.Assertions;
 using ProjectV.Models.Data;
 using ProjectV.Models.Internal;
-using ProjectV.TmdbService;
 
 namespace ProjectV.DesktopApp.Models.DataSuppliers
 {
     internal sealed class TmdbImageSupplier : IImageSupplier
     {
-        private TmdbServiceConfigurationInfo _serviceConfigurationInfo;
+        private readonly TmdbServiceConfigurationInfo _serviceConfigurationInfo;
 
 
         public TmdbImageSupplier(TmdbServiceConfigurationInfo serviceConfigurationInfo)
@@ -22,11 +21,6 @@ namespace ProjectV.DesktopApp.Models.DataSuppliers
         public string GetImageLink(BasicInfo data, ImageSize imageSize)
         {
             data.ThrowIfNull(nameof(data));
-
-            if (_serviceConfigurationInfo is null)
-            {
-                _serviceConfigurationInfo = TmdbServiceConfiguration.Configuration;
-            }
 
             if (data is not TmdbMovieInfo movieInfo)
             {
