@@ -69,7 +69,9 @@ namespace ProjectV.InputProcessing.Tests
                 var titles = reader.ReadThingNames(path).ToArray();
 
                 // Assert.
-                string[] expected = testCase.Value.FilterByStatus?["Moon؛ Part 1"] : ["Moon؛ Part 1", "Dune"];
+                var expected = testCase.Value.FilterByStatus
+                    ? new[] { "Moon؛ Part 1" }
+                    : new[] { "Moon؛ Part 1", "Dune" };
                 titles.Should().Equal(expected);
             }
             finally
