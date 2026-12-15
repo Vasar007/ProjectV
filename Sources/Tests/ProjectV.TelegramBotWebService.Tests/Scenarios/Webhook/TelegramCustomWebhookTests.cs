@@ -1,9 +1,7 @@
 ﻿using System;
 using System.Net;
-using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.ForTests;
 using ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure;
 using Xunit;
@@ -13,9 +11,8 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
     public sealed class TelegramCustomWebhookTests : ScenarioBaseTest
     {
         public TelegramCustomWebhookTests()
-            : base(TelegramBotWebServiceWorkingMode.WebhookViaHostedService, [])
+            : base(TelegramScenario.CustomWebhook)
         {
-            ServiceApiUrl = TelegramWebApplicationFactory.CustomUpdatePath;
         }
 
         #region Post Tests
@@ -25,16 +22,16 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         {
             // Arrange.
             const long chatId = 45123;
-            using var content = JsonContent.Create(CreateStartCommand(chatId));
-            var path = TelegramApi.WebhookAddress!.AbsolutePath;
+            using var content = CreateMessageContent(chatId, "/start");
+            var registered = TelegramApi.WebhookAddress!;
 
             // Act.
-            using var response = await Client.PostAsync(path, content);
+            using var response = await Client.PostAsync(registered.AbsolutePath, content);
 
             // Assert.
             var registeredAsConfigured = string.Equals(
-                path,
-                TelegramWebApplicationFactory.CustomUpdatePath,
+                registered.AbsoluteUri,
+                "https://localhost/incoming/update",
                 StringComparison.Ordinal
             );
             registeredAsConfigured.Should().BeTrue();
@@ -47,7 +44,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         public async Task Post_DefaultPath_DoesNotSendAReply()
         {
             // Arrange.
-            using var content = JsonContent.Create(CreateStartCommand(91462));
+            using var content = CreateMessageContent(91462, "/start");
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.UpdatePath, content);

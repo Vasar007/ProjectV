@@ -1,10 +1,8 @@
 ﻿using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.ForTests;
 using ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure;
 using Xunit;
@@ -14,7 +12,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
     public sealed class TelegramWebhookTests : ScenarioBaseTest
     {
         public TelegramWebhookTests()
-            : base(TelegramBotWebServiceWorkingMode.WebhookViaServiceSetup, [])
+            : base(TelegramScenario.DefaultWebhook)
         {
         }
 
@@ -25,7 +23,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         {
             // Arrange.
             const long chatId = 87412;
-            using var content = JsonContent.Create(CreateStartCommand(chatId));
+            using var content = CreateMessageContent(chatId, "/start");
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.UpdatePath, content);
@@ -43,7 +41,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         public async Task Post_TokenPathWithDefaultRouting_DoesNotSendAReply()
         {
             // Arrange.
-            using var content = JsonContent.Create(CreateStartCommand(34567));
+            using var content = CreateMessageContent(34567, "/start");
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.TokenPath, content);

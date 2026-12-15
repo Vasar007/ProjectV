@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Net;
-using System.Net.Http.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using ProjectV.TelegramBotWebService.Options;
 using ProjectV.TelegramBotWebService.Tests.ForTests;
 using ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram;
 using ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure;
@@ -15,10 +13,8 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
     public sealed class TelegramTokenWebhookTests : ScenarioBaseTest
     {
         public TelegramTokenWebhookTests()
-            : base(TelegramBotWebServiceWorkingMode.WebhookViaHostedService, [])
+            : base(TelegramScenario.TokenWebhook)
         {
-            UseBotTokenInUrl = true;
-            ServiceApiUrl = TelegramWebApplicationFactory.CustomUpdatePath;
         }
 
         #region Get Tests
@@ -46,14 +42,16 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         {
             // Arrange.
             const long chatId = 56231;
-            using var content = JsonContent.Create(CreateStartCommand(chatId));
-            var path = TelegramApi.WebhookAddress!.AbsolutePath;
+            using var content = CreateMessageContent(chatId, "/start");
+            var registered = TelegramApi.WebhookAddress!;
+            var expected = $"https://localhost/incoming/updates/{StubTelegramApi.BotToken}";
 
             // Act.
-            using var response = await Client.PostAsync(path, content);
+            using var response = await Client.PostAsync(registered.AbsolutePath, content);
 
             // Assert.
-            string.Equals(path, TelegramWebApplicationFactory.TokenPath, StringComparison.Ordinal).Should().BeTrue();
+            var matches = string.Equals(registered.AbsoluteUri, expected, StringComparison.Ordinal);
+            matches.Should().BeTrue();
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var reply = TelegramApi.Replies.Should().ContainSingle().Which;
             reply.GetProperty("chat_id").GetInt64().Should().Be(chatId);
@@ -64,7 +62,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
         public async Task Post_DefaultPath_DoesNotSendAReply()
         {
             // Arrange.
-            using var content = JsonContent.Create(CreateStartCommand(26534));
+            using var content = CreateMessageContent(26534, "/start");
 
             // Act.
             using var response = await Client.PostAsync(TelegramWebApplicationFactory.UpdatePath, content);
@@ -81,7 +79,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Webhook
             // Arrange.
             var token = StubTelegramApi.BotToken.ToUpperInvariant();
             var path = $"/{TelegramWebApplicationFactory.WebhookPrefix}/{token}";
-            using var content = JsonContent.Create(CreateStartCommand(46323));
+            using var content = CreateMessageContent(46323, "/start");
 
             // Act.
             using var response = await Client.PostAsync(path, content);
