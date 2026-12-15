@@ -1,8 +1,12 @@
 ﻿using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
+using ProjectV.Models.Data;
+using ProjectV.OmdbService.Tests.TestCases;
+using ProjectV.Tests.Cases;
 using WireMock.RequestBuilders;
 using Xunit;
 
@@ -18,31 +22,48 @@ namespace ProjectV.OmdbService.Tests
         {
         }
 
-        [Fact]
-        public async Task TryGetItemByTitleAsync_MapsTheMovieAndParsesFormattedVotes()
+        [Theory]
+        [ClassData(typeof(MovieCultureCases))]
+        public async Task TryGetItemByTitleAsync_MapsTheMovieAndParsesFormattedVotes(TestCase<MovieCulture> testCase)
         {
             // Arrange.
-            const string title = "Synthetic Movie";
-            using var server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/").WithParam("t", title),
-                "movie-by-title-success.json"
-            );
+            var sample = testCase.Value;
             using var client = new OmdbClient(ApiKey);
 
             // Act.
-            var movie = await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+            var movie = await GetMovieAsync(client, sample.Title, sample.Fixture, sample.Culture);
 
             // Assert.
-            server.AssertSingleMatch();
             movie.Should().NotBeNull();
             using var scope = new AssertionScope();
             movie!.ThingId.Should().Be(12345);
-            movie.Title.Should().Be(title);
-            movie.VoteCount.Should().Be(9876);
+            movie.Title.Should().Be(sample.Title);
+            movie.VoteCount.Should().Be(sample.VoteCount);
             movie.VoteAverage.Should().Be(7.5);
-            movie.Metascore.Should().Be(75);
+            movie.Metascore.Should().Be(sample.Metascore);
             movie.ReleaseDate.Should().Be(new DateTime(2020, 1, 15));
             movie.GenreIds.Should().Equal("Action", "Adventure");
+        }
+
+        [Theory]
+        [ClassData(typeof(UnavailableMovieCases))]
+        public async Task TryGetItemByTitleAsync_SkipsOnlyTheIncompleteMovie(TestCase<string> fixture)
+        {
+            // Arrange.
+            using var client = new OmdbClient(ApiKey);
+            var valid = MovieCultureCases.Grouped;
+
+            // Act.
+            var missing = await GetMovieAsync(client, "Upcoming Movie", fixture.Value, valid.Culture);
+            var next = await GetMovieAsync(client, valid.Title, valid.Fixture, valid.Culture);
+
+            // Assert.
+            missing.Should().BeNull();
+            next.Should().NotBeNull();
+            using var scope = new AssertionScope();
+            next!.Title.Should().Be(valid.Title);
+            next.VoteCount.Should().Be(valid.VoteCount);
+            next.VoteAverage.Should().Be(7.5);
         }
 
         [Fact]
@@ -63,5 +84,26 @@ namespace ProjectV.OmdbService.Tests
             server.AssertSingleMatch();
             movie.Should().BeNull();
         }
+
+        #region Helper Methods
+
+        private static async Task<OmdbMovieInfo?> GetMovieAsync(
+            OmdbClient client,
+            string title,
+            string fixture,
+            string culture)
+        {
+            using var server = ContractServer.Start(
+                Request.Create().UsingGet().WithPath("/").WithParam("t", title),
+                fixture
+            );
+            // The server sets the invariant culture on startup and restores the original on disposal.
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            var movie = await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+            server.AssertSingleMatch();
+            return movie;
+        }
+
+        #endregion
     }
 }

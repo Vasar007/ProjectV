@@ -48,6 +48,8 @@ namespace ProjectV.DataPipeline
             {
                 _inputBroadcaster.LinkTo(crawlerFlow);
                 crawlerFlow.LinkTo(_resultConsumer);
+                // A failed peer closes the unbounded consumer before other crawlers return.
+                crawlerFlow.OutputBlock.LinkTo(DataflowBlock.NullTarget<BasicInfo>());
 
                 _resultConsumer.RegisterDependency(crawlerFlow);
                 RegisterChild(crawlerFlow);
