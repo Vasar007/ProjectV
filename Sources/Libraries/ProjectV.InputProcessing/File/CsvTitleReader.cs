@@ -27,7 +27,7 @@ namespace ProjectV.IO.Input.File
                 // A quoted column name can span lines or contain the regional separator.
                 using var reader = new StreamReader(path);
                 using var csv = CsvReader.Create(reader, new CsvReaderOptions { Separator = ',' });
-                return csv.TryGetFieldIndex(title, out _) &&
+                return csv.Headers.Count > 1 && csv.TryGetFieldIndex(title, out _) &&
                     (status is null || csv.TryGetFieldIndex(status, out _));
             }
             catch (CsvFormatException)

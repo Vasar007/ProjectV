@@ -169,6 +169,31 @@ namespace ProjectV.InputProcessing.Tests
         }
 
         [Fact]
+        public void ReadThingNames_PreservesCommasInSingleColumnRegionalTitles()
+        {
+            // Arrange.
+            var reader = CreateReader(filterByStatus: false);
+            var previousCulture = CultureInfo.CurrentCulture;
+            string path = CreateCsvFile();
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+                File.WriteAllText(path, "Thing Name\nMoon, Part 1\nMoon, Part 2\n");
+
+                // Act.
+                var titles = reader.ReadThingNames(path).ToArray();
+
+                // Assert.
+                titles.Should().Equal("Moon, Part 1", "Moon, Part 2");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previousCulture;
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void ReadThingNames_RejectsAnUnclosedQuotedTitle()
         {
             // Arrange.
