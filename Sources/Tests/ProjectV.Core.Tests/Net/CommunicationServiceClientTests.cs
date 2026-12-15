@@ -10,8 +10,10 @@ using Newtonsoft.Json.Linq;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.Services.Clients;
 using ProjectV.Core.Tests.Helpers.Stubs.Http;
+using ProjectV.Core.Tests.TestCases;
 using ProjectV.Models.WebServices.Requests;
 using ProjectV.Tests;
+using ProjectV.Tests.Cases;
 using Xunit;
 
 namespace ProjectV.Core.Tests.Net
@@ -117,6 +119,25 @@ namespace ProjectV.Core.Tests.Net
             (result.Error?.ErrorMessage).Should().Be(message);
         }
 
+        [Theory]
+        [ClassData(typeof(HttpErrorCases))]
+        public async Task LoginAsync_ReadsErrorsFromOtherResponseFormats(TestCase<HttpError> testCase)
+        {
+            // Arrange.
+            var sample = testCase.Value;
+            using var handler = CreateHandler(sample.Status, sample.Body, sample.MediaType);
+            using var client = CreateClient(CreateFactory(handler), CreateServiceOptions(), new UserServiceOptions());
+
+            // Act.
+            var result = await client.LoginAsync(CreateLogin());
+
+            // Assert.
+            using var scope = new AssertionScope();
+            result.IsSuccess.Should().BeFalse();
+            (result.Error?.ErrorCode).Should().Be(((int) sample.Status).ToString());
+            (result.Error?.ErrorMessage).Should().Be(sample.ExpectedMessage);
+        }
+
         [Fact]
         public async Task LoginAsync_RejectsNullBeforeSendingARequest()
         {
@@ -174,11 +195,15 @@ namespace ProjectV.Core.Tests.Net
             return new StubHttpClientFactory(handler);
         }
 
-        private static StubHttpMessageHandler CreateHandler(HttpStatusCode status, string body)
+        private static StubHttpMessageHandler CreateHandler(
+            HttpStatusCode status,
+            string body,
+            string mediaType = "application/json"
+        )
         {
             return new StubHttpMessageHandler(_ => new HttpResponseMessage(status)
             {
-                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+                Content = new StringContent(body, Encoding.UTF8, mediaType),
             });
         }
 

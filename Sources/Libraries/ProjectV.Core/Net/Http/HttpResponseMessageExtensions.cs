@@ -3,7 +3,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
 using Acolyte.Common;
+using Newtonsoft.Json;
 using ProjectV.Logging;
+using ProjectV.Models.Internal;
 using ProjectV.Models.WebServices.Responses;
 
 namespace ProjectV.Core.Net.Http
@@ -44,20 +46,62 @@ namespace ProjectV.Core.Net.Http
 
             logger.Error($"Got an error status code from '{requestUri}': {responseDetails}.");
 
-            // Response does not have content for 401 error, e.g. calling method with "Authorize"
-            // attribute but request does not contain "Authorization" header.
-            var error = await response.Content.ReadAsAsync<ErrorResponse>(cancellationToken)
+            string body = await response.Content.ReadAsStringAsync(cancellationToken)
                 .ConfigureAwait(continueOnCapturedContext);
 
-            // In case response does not have any content, create error from common properties.
-            error ??= new ErrorResponse
+            var details = ReadErrorBody(body);
+            string? code = details?.ErrorCode;
+            string? message = details?.ErrorMessage;
+            if (details?.Metadata?.ResultStatus is ServiceStatus status && status != ServiceStatus.Ok)
             {
-                Success = false,
-                ErrorCode = statusCode,
-                ErrorMessage = response.ReasonPhrase
-            };
+                code = status.ToString();
+                message = $"The job ended with status '{status}'.";
+            }
+            else if (string.IsNullOrWhiteSpace(message))
+            {
+                // Middleware returns ErrorDetails. Model validation returns ProblemDetails.
+                message = details?.StatusCode == (int) response.StatusCode ? details.Message : details?.Title;
+            }
 
-            return Result.Error(error);
+            string fallback = string.IsNullOrWhiteSpace(response.ReasonPhrase)
+                ? $"HTTP {statusCode}"
+                : response.ReasonPhrase;
+            return Result.Error(new ErrorResponse
+            {
+                ErrorCode = string.IsNullOrWhiteSpace(code) ? statusCode : code,
+                ErrorMessage = string.IsNullOrWhiteSpace(message) ? fallback : message,
+            });
+        }
+
+        private static ErrorBody? ReadErrorBody(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return null;
+            }
+
+            try
+            {
+                return JsonConvert.DeserializeObject<ErrorBody>(body);
+            }
+            catch (JsonException)
+            {
+                // A proxy can return text or HTML. Use the HTTP status instead.
+                return null;
+            }
+        }
+
+        private sealed class ErrorBody : BaseResponse
+        {
+            public int? StatusCode { get; set; }
+            public string? Message { get; set; }
+            public string? Title { get; set; }
+            public JobMetadata? Metadata { get; set; }
+        }
+
+        private sealed class JobMetadata
+        {
+            public ServiceStatus? ResultStatus { get; set; }
         }
     }
 }

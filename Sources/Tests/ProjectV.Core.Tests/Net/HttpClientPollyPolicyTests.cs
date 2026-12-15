@@ -86,6 +86,23 @@ namespace ProjectV.Core.Tests.Net
             handler.Attempts.Should().Be(1);
         }
 
+        [Fact]
+        public async Task AddHttpClientWithOptions_RetriesAReadAfterTimeout()
+        {
+            // Arrange.
+            var options = CreateOptions(retries: 1);
+            using var handler = CreateHandler(attempt => attempt == 1 ? throw new TimeoutException() : HttpStatusCode.OK);
+            using var provider = CreateProvider(options, handler);
+            using var client = CreateClient(provider, options);
+
+            // Act.
+            using var response = await client.GetAsync(ProbeUrl);
+
+            // Assert.
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            handler.Attempts.Should().Be(2);
+        }
+
         #region Helper Methods
 
         private static HttpClientOptions CreateOptions(int retries)

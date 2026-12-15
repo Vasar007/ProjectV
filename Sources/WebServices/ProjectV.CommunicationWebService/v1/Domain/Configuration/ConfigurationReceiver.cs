@@ -115,7 +115,7 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Configuration
                 {
                     Success = false,
                     ErrorCode = ResponseErrorCodes.ConfigurationRequestFailed,
-                    ErrorMessage = ex.Message
+                    ErrorMessage = ResponseErrorMessages.MissingConfiguration,
                 };
                 return Result.Error(error);
             }

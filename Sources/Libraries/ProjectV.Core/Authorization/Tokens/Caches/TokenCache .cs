@@ -62,7 +62,7 @@ namespace ProjectV.Core.Authorization.Tokens.Caches
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(_cachedResponse.Value.Ok.AccessToken.Token))
+            if (string.IsNullOrWhiteSpace(_cachedResponse.Value.Ok.AccessToken?.Token))
             {
                 return false;
             }

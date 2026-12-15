@@ -21,6 +21,7 @@
         public const string RefreshTokenExpired = "Refresh token has expired";
 
         public const string MissingConfiguration = "Config request failed.";
+        public const string ProcessingRequestFailed = "The service did not return a job result.";
 
         public const string SystemUserAuthenticationDisabled =
             "Cannot get authorization tokens: system user cannot be used.";

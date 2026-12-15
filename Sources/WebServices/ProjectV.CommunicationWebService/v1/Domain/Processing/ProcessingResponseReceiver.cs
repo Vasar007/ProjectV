@@ -68,7 +68,8 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Processing
 
             try
             {
-                var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl)
+                using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl)
+                    .WithoutAutomaticRetries()
                     .AsJson(jobData);
 
                 return await _client.SendAndReadAsync<ProcessingResponse>(
@@ -84,7 +85,7 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Processing
                 {
                     Success = false,
                     ErrorCode = ResponseErrorCodes.ProcessingRequestFailed,
-                    ErrorMessage = ex.Message
+                    ErrorMessage = ResponseErrorMessages.ProcessingRequestFailed,
                 };
                 return Result.Error(error);
             }

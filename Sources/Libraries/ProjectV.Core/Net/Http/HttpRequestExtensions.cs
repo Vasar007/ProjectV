@@ -9,6 +9,20 @@ namespace ProjectV.Core.Net.Http
     {
         private static readonly string TimeoutPropertyKey = "RequestTimeout";
         private static HttpRequestOptionsKey<TimeSpan?> TimeoutPropertyStrongKey => new(TimeoutPropertyKey);
+        private static readonly HttpRequestOptionsKey<bool> DisableRetriesKey = new("ProjectV.DisableRetries");
+
+        public static HttpRequestMessage WithoutAutomaticRetries(this HttpRequestMessage request)
+        {
+            request.ThrowIfNull(nameof(request));
+
+            request.Options.Set(DisableRetriesKey, true);
+            return request;
+        }
+
+        internal static bool AllowsAutomaticRetries(this HttpRequestMessage request)
+        {
+            return !request.Options.TryGetValue(DisableRetriesKey, out bool disabled) || !disabled;
+        }
 
         public static void SetTimeout(this HttpRequestMessage request, TimeSpan? timeout)
         {

@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
@@ -7,16 +7,12 @@ using System.Threading.Tasks;
 using Acolyte.Assertions;
 using Acolyte.Common;
 using Microsoft.Extensions.Options;
-using Polly;
 using ProjectV.Configuration;
 using ProjectV.Configuration.Options;
 using ProjectV.Core.Authorization.Tokens.Caches;
 using ProjectV.Core.Authorization.Tokens.Clients;
-using ProjectV.Core.Logging;
 using ProjectV.Core.Net.Http;
-using ProjectV.Core.Net.Polly;
 using ProjectV.Logging;
-using ProjectV.Models.Authorization.Tokens;
 using ProjectV.Models.WebServices.Requests;
 using ProjectV.Models.WebServices.Responses;
 
@@ -26,9 +22,6 @@ namespace ProjectV.Core.Services.Clients
     {
         private static readonly ILogger _logger =
             LoggerFactory.CreateLoggerFor<CommunicationServiceClient>();
-
-        private const string AccessTokenKey = "access_token";
-        private const string RefreshTokenKey = "refresh_token";
 
         private readonly ProjectVServiceOptions _serviceOptions;
         private readonly UserServiceOptions _userServiceOptions;
@@ -122,74 +115,71 @@ namespace ProjectV.Core.Services.Clients
         {
             jobParams.ThrowIfNull(nameof(jobParams));
 
-            // Using policy to catch unauthorized error and handle it.
-            // This trick requires to recreate HttpRequestMessage, so we cannot do it with
-            // predefined global policies for HttpClient.
-            var refreshAuthenticationPolicy = PolicyCreator.HandleUnauthorizedAsync(
-                HcOptions, (o, t, r, c) => RefreshAuthorizationAsync(o, t, r, c, cancellationToken)
-            );
-
-            // Try to get authorization tokens from cache.
-            var result = await TryGetTokensFromCacheAsync(cancellationToken)
-               .ConfigureAwait(_continueOnCapturedContext);
-
-            // If we cannot get tokens -> it is an error.
-            if (!result.IsSuccess)
+            try
             {
-                return Result.Error(result.Error!);
+                return await SubmitJobAsync(jobParams, cancellationToken).ConfigureAwait(_continueOnCapturedContext);
             }
-
-            // If everything is ok, try to send job request.
-            var tokenResponse = result.Ok!;
-
-            // Using refresh policy to retry on unauthorized error.
-            var response = await refreshAuthenticationPolicy.ExecuteAsync(
-                (context, token) => StartJobInternalAsync(jobParams, context, cancellationToken),
-                new Dictionary<string, object?>
+            catch (Exception ex) when (ex is HttpRequestException or TimeoutException ||
+                ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                _logger.Error(ex, "Failed to receive the job response.");
+                return Result.Error(new ErrorResponse
                 {
-                    { AccessTokenKey, tokenResponse.AccessToken },
-                    { RefreshTokenKey, tokenResponse.RefreshToken }
-                },
-                cancellationToken,
-                _continueOnCapturedContext
-            ).ConfigureAwait(_continueOnCapturedContext);
-
-            // Read result.
-            return await response.ReadContentAsAsync<ProcessingResponse>(
-                    _logger, _continueOnCapturedContext, cancellationToken
-                )
-                .ConfigureAwait(_continueOnCapturedContext);
+                    ErrorCode = ResponseErrorCodes.ProcessingRequestFailed,
+                    ErrorMessage = ResponseErrorMessages.ProcessingRequestFailed,
+                });
+            }
         }
 
         #endregion
 
-        private async Task<Result<TokenResponse, ErrorResponse>> TryGetTokensFromCacheAsync(
-            CancellationToken cancellationToken)
+        private async Task<Result<ProcessingResponse, ErrorResponse>> SubmitJobAsync(
+            StartJobParamsRequest jobParams, CancellationToken cancellationToken)
         {
-            // Try to get authorization tokens.
-            var result = await GetTokensToRefreshAuthorization(forceRefresh: false, cancellationToken)
-               .ConfigureAwait(_continueOnCapturedContext);
-
-            // Process result and append additional data if needed.
-            if (!result.IsSuccess)
+            string? rejectedToken = null;
+            for (int attempt = 0; ; ++attempt)
             {
-                return result;
-            }
-            else if (result.Ok is null)
-            {
-                string message = ResponseErrorMessages.InvalidAuthorizationTokens;
-                _logger.Warn(message);
-
-                var error = new ErrorResponse
+                var login = await GetTokensToRefreshAuthorization(
+                    forceRefresh: attempt > 0,
+                    cancellationToken
+                ).ConfigureAwait(_continueOnCapturedContext);
+                if (!login.IsSuccess)
                 {
-                    Success = false,
-                    ErrorCode = ResponseErrorCodes.AuthorizationTokensUnavailable,
-                    ErrorMessage = message
-                };
-                return Result.Error(error);
-            }
+                    return Result.Error(login.Error!);
+                }
 
-            return result;
+                var access = login.Ok?.AccessToken;
+                if (string.IsNullOrWhiteSpace(access?.Token) || access.ExpiryDateUtc <= DateTime.UtcNow ||
+                    access.Token == rejectedToken)
+                {
+                    _logger.Warn(ResponseErrorMessages.InvalidAuthorizationTokens);
+                    return Result.Error(new ErrorResponse
+                    {
+                        ErrorCode = ResponseErrorCodes.AuthorizationTokensUnavailable,
+                        ErrorMessage = ResponseErrorMessages.InvalidAuthorizationTokens,
+                    });
+                }
+
+                using var request = new HttpRequestMessage(HttpMethod.Post, RequestApiUrl)
+                    .WithoutAutomaticRetries()
+                    .AsJson(jobParams);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access.Token);
+
+                using var response = await _client.SendAsync(request, cancellationToken)
+                    .ConfigureAwait(_continueOnCapturedContext);
+                if (response.StatusCode != HttpStatusCode.Unauthorized || attempt >= HcOptions.RetryCountOnAuth)
+                {
+                    return await response.ReadContentAsAsync<ProcessingResponse>(
+                        _logger,
+                        _continueOnCapturedContext,
+                        cancellationToken
+                    ).ConfigureAwait(_continueOnCapturedContext);
+                }
+
+                rejectedToken = access.Token;
+                _logger.Warn("The service rejected the access token. Logging in again.");
+                await Task.Delay(HcOptions.RetryTimeoutOnAuth, cancellationToken).ConfigureAwait(_continueOnCapturedContext);
+            }
         }
 
         private async Task<Result<TokenResponse, ErrorResponse>> GetTokensToRefreshAuthorization(
@@ -233,45 +223,6 @@ namespace ProjectV.Core.Services.Clients
             };
 
             return await _tokenCache.GetTokensAsync(login, forceRefresh, cancellationToken)
-                .ConfigureAwait(_continueOnCapturedContext);
-        }
-
-        private async Task RefreshAuthorizationAsync(DelegateResult<HttpResponseMessage> outcome,
-           TimeSpan sleepDuration, int retryCount, Context context,
-           CancellationToken cancellationToken)
-        {
-            _logger.LogRetryingInfo(outcome, sleepDuration, retryCount);
-
-            var result = await GetTokensToRefreshAuthorization(forceRefresh: true, cancellationToken)
-                .ConfigureAwait(_continueOnCapturedContext);
-
-            if (result.IsSuccess && result.Ok is not null)
-            {
-                var tokenResponse = result.Ok;
-
-                // Update tokens in the context.
-                context[AccessTokenKey] = tokenResponse.AccessToken.Token;
-                context[RefreshTokenKey] = tokenResponse.RefreshToken.Token;
-            }
-        }
-
-        private async Task<HttpResponseMessage> StartJobInternalAsync(
-            StartJobParamsRequest jobParams, Context context, CancellationToken cancellationToken)
-        {
-            jobParams.ThrowIfNull(nameof(jobParams));
-
-            var request = new HttpRequestMessage(HttpMethod.Post, RequestApiUrl)
-                .AsJson(jobParams);
-
-            if (context.TryGetValue(AccessTokenKey, out object? value) &&
-                value is AccessTokenData accessToken &&
-                !string.IsNullOrWhiteSpace(accessToken.Token))
-            {
-                var authentication = new AuthenticationHeaderValue("Bearer", accessToken.Token);
-                request.Headers.Authorization = authentication;
-            }
-
-            return await _client.SendAsync(request, cancellationToken)
                 .ConfigureAwait(_continueOnCapturedContext);
         }
     }

@@ -60,6 +60,7 @@ namespace ProjectV.CommunicationWebService.v1.Controllers
             var responseResult = await _processingResponseReceiver.ReceiveProcessingResponseAsync(jobDataResult.Ok!);
             if (!responseResult.IsSuccess)
             {
+                // Older clients retry 5xx responses even when the job already ran.
                 return BadRequest(responseResult.Error);
             }
 
