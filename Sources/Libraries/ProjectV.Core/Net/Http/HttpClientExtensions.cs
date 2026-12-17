@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
+using Acolyte.Basic.Disposal;
 using Acolyte.Common;
 using ProjectV.Configuration.Options;
 using ProjectV.Logging;

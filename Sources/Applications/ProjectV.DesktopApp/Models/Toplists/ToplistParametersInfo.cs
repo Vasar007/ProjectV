@@ -15,8 +15,8 @@ namespace ProjectV.DesktopApp.Models.Toplists
             ToplistFormat toplistFormat)
         {
             ToplistName = toplistName.ThrowIfNullOrWhiteSpace(nameof(toplistName));
-            ToplistType = toplistType.ThrowIfEnumValueIsUndefined(nameof(toplistType));
-            ToplistFormat = toplistFormat.ThrowIfEnumValueIsUndefined(nameof(toplistFormat));
+            ToplistType = toplistType.ThrowIfUndefined(nameof(toplistType));
+            ToplistFormat = toplistFormat.ThrowIfUndefined(nameof(toplistFormat));
         }
     }
 }

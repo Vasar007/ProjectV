@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Windows.Data;
 using Acolyte.Assertions;
+using Acolyte.Linq.Expressions;
 
 namespace ProjectV.DesktopApp.Domain.Validation
 {
@@ -34,7 +35,7 @@ namespace ProjectV.DesktopApp.Domain.Validation
                 );
             }
 
-            return CastTo<T>.From(prop.GetValue(bindingExpression.ResolvedSource));
+            return CastTo<T>.FromChecked(prop.GetValue(bindingExpression.ResolvedSource));
         }
 
         public static bool TryEvaluate<T>(this BindingExpression bindingExpression,
