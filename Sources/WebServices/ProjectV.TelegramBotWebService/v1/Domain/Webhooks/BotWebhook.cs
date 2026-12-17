@@ -1,7 +1,7 @@
 ﻿using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
-using Acolyte.Common.Disposal;
+using Acolyte.Basic.Disposal;
 using Microsoft.Extensions.Options;
 using ProjectV.Configuration;
 using ProjectV.Logging;

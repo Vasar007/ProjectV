@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using Acolyte.Assertions;
 using Acolyte.Xml;
 using Prism.Mvvm;
@@ -42,7 +43,8 @@ namespace ProjectV.DesktopApp.Models.Toplists
         {
             toplistData.ThrowIfNull(nameof(toplistData));
 
-            return XmlHelper.DeserializeFromStringXml<ToplistXml>(toplistData);
+            return XmlHelper.DeserializeFromStringXml<ToplistXml>(toplistData)
+                ?? throw new InvalidDataException("The XML document does not contain a toplist.");
         }
 
         public abstract bool AddBlock(ToplistBlock block);
