@@ -38,20 +38,23 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         # We must fetch at least the immediate parents so that if this is
         # a pull request then we can checkout the head.
         fetch-depth: 2
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: '10.0'
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@v3
+      uses: github/codeql-action/init@v4
+      env:
+        # A manual C# build needs a full database. Skip the overlay attempt.
+        CODEQL_OVERLAY_DATABASE_MODE: none
       with:
         languages: ${{ matrix.language }}
         build-mode: manual
@@ -66,4 +69,4 @@ jobs:
       run: dotnet build Sources/ProjectV.Desktop.sln --configuration Release -p:UseSharedCompilation=false
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@v3
+      uses: github/codeql-action/analyze@v4
