@@ -42,8 +42,9 @@ report, diagnose a failed check or see what happens after a merge.
 
 ## Set up project guide
 
-See the [setup instructions](https://github.com/Vasar007/ProjectV/wiki/Set-up-project)
-in the [ProjectV wiki](https://github.com/Vasar007/ProjectV/wiki).
+[![GitHub wiki](https://img.shields.io/badge/wiki-guides-0969da)](https://github.com/Vasar007/ProjectV/wiki)
+
+Follow the [setup instructions](https://github.com/Vasar007/ProjectV/wiki/Set-up-project).
 
 ### EF Core migrations (development)
 
@@ -59,6 +60,9 @@ when this variable is unset — there is no hardcoded fallback.
 
 ## License information
 
-[![Apache License 2.0](https://img.shields.io/github/license/Vasar007/ProjectV)](LICENSE)
+[![Apache License 2.0][license-badge]][license] [![FOSSA Status][fossa]][report]
 
-[FOSSA report](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FProjectV)
+[license-badge]: https://img.shields.io/github/license/Vasar007/ProjectV
+[license]: LICENSE
+[fossa]: https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FProjectV.svg?type=shield
+[report]: https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FProjectV?ref=badge_shield
