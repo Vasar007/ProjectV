@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Net.Http;
 using System.Threading;
 using ProjectV.ContractTests;
@@ -11,7 +10,6 @@ namespace ProjectV.SteamService.Tests.Helpers
     internal sealed class SteamCatalogFixture : IDisposable
     {
         private readonly StubSteamCatalogHandler _handler;
-        private readonly HttpClient _transport;
 
         public SteamApiClient Client { get; }
         public IReadOnlyList<HttpRequestMessage> Requests => _handler.Requests;
@@ -21,29 +19,18 @@ namespace ProjectV.SteamService.Tests.Helpers
         public SteamCatalogFixture(IReadOnlyList<CatalogResponse> responses)
         {
             _handler = new StubSteamCatalogHandler(responses);
-            _transport = new HttpClient(_handler);
-            try
-            {
-                _handler.CancelAfter(ContractServer.Timeout);
-                Client = new SteamApiClient(CatalogResponse.ApiKey, _transport);
-            }
-            catch
-            {
-                _transport.Dispose();
-                throw;
-            }
+            Client = SteamTestClient.Create(_handler, server: null);
         }
 
         public static SteamCatalogFixture FromFixture(string fixture)
         {
-            string body = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture));
+            string body = ContractServer.ReadFixture(fixture);
             return new SteamCatalogFixture([CatalogResponse.Page(body)]);
         }
 
         public void Dispose()
         {
             Client.Dispose();
-            _transport.Dispose();
         }
     }
 }

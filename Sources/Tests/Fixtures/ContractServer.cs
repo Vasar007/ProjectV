@@ -49,11 +49,16 @@ namespace ProjectV.ContractTests
 
         public static ContractServer Start(IRequestMatcher request, string fixture)
         {
+            return StartWithJson(request, ReadFixture(fixture));
+        }
+
+        public static ContractServer StartWithJson(IRequestMatcher request, string body)
+        {
             // A numeric loopback address keeps the temporary port off external interfaces.
             var server = WireMockServer.Start("http://127.0.0.1:0");
             try
             {
-                AddResponse(server, request, fixture);
+                AddResponse(server, request, body);
                 return new ContractServer(server);
             }
             catch
@@ -65,7 +70,7 @@ namespace ProjectV.ContractTests
 
         public void AddResponse(IRequestMatcher request, string fixture)
         {
-            AddResponse(_server, request, fixture);
+            AddResponse(_server, request, ReadFixture(fixture));
         }
 
         public int CountRequests(IRequestMatcher request)
@@ -73,10 +78,14 @@ namespace ProjectV.ContractTests
             return _server.FindLogEntries(request).Count();
         }
 
-        private static void AddResponse(WireMockServer server, IRequestMatcher request, string fixture)
+        internal static string ReadFixture(string fixture)
         {
             string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fixture);
-            string body = File.ReadAllText(path);
+            return File.ReadAllText(path);
+        }
+
+        private static void AddResponse(WireMockServer server, IRequestMatcher request, string body)
+        {
             server.Given(request).RespondWith(
                 Response.Create()
                     .WithStatusCode(200)

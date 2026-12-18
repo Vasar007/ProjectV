@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using ProjectV.Logging;
 using ProjectV.Models.Data;
 using SteamWebApiLib.Models.AppDetails;
 
@@ -9,6 +10,8 @@ namespace ProjectV.SteamService.Mappers
 {
     public sealed class DataMapperSteamGame : IDataMapper<SteamApp, SteamGameInfo?>
     {
+        private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<DataMapperSteamGame>();
+
         public DataMapperSteamGame()
         {
         }
@@ -28,7 +31,21 @@ namespace ProjectV.SteamService.Mappers
                 return null;
             }
 
-            var releaseDate = DateTime.Parse(dataObject.ReleaseDate.Date, dateCulture);
+            if (string.IsNullOrWhiteSpace(dataObject.Name) ||
+                dataObject.ShortDescription is null ||
+                dataObject.HeaderImage is null ||
+                dataObject.Genres is null)
+            {
+                _logger.Warn($"Steam app {dataObject.SteamAppId} is missing required store details.");
+                return null;
+            }
+
+            if (!DateTime.TryParse(dataObject.ReleaseDate?.Date, dateCulture, DateTimeStyles.None, out var releaseDate))
+            {
+                _logger.Warn($"Steam app {dataObject.SteamAppId} has no valid release date.");
+                return null;
+            }
+
             decimal price = Convert.ToDecimal(prices?.Final ?? 0);
             IReadOnlyList<int> genreIds = dataObject.Genres.Select(genre => genre.Id).ToList();
 

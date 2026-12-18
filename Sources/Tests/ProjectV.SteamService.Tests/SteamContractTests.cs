@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using System;
+using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
@@ -36,15 +38,75 @@ namespace ProjectV.SteamService.Tests
             // Assert.
             provider.Requests.Should().ContainSingle();
             apps.Results.Should().SatisfyRespectively(
-                app => AssertApp(app, 730, "Synthetic Game Alpha"),
+                app => AssertApp(app, 440, "Synthetic Game Gamma"),
                 app => AssertApp(app, 570, "Synthetic Game Beta"),
-                app => AssertApp(app, 440, "Synthetic Game Gamma")
+                app => AssertApp(app, 730, "Synthetic Game Alpha")
             );
         }
 
         #endregion
 
         #region TryGetSteamAppAsync Tests
+
+        [Theory]
+        [ClassData(typeof(SteamPriceCases))]
+        public async Task TryGetSteamAppAsync_PaidGame_PreservesCents(TestCase<SteamPrice> testCase)
+        {
+            // Arrange.
+            var price = testCase.Value;
+            using var provider = SteamDetailsFixture.WithPrice(GameId, price.Cents);
+            const SteamResponseLanguage language = SteamResponseLanguage.English;
+
+            // Act.
+            var call = await SteamDetailsFixture.InCultureAsync(
+                price.Culture,
+                () => provider.Client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, language, provider.Token)
+            );
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
+            call.AfterCall.Should().BeSameAs(call.Caller);
+            call.Game.Should().NotBeNull();
+            call.Game!.Price.Should().Be(price.ExpectedPrice);
+            call.Game.VoteAverage.Should().Be((double) price.ExpectedPrice);
+            call.Game.VoteCount.Should().Be(0);
+        }
+
+        [Theory]
+        [ClassData(typeof(MissingSteamDetailCases))]
+        public async Task TryGetSteamAppAsync_MissingRequiredDetail_ReturnsNull(TestCase<MissingSteamDetail> testCase)
+        {
+            // Arrange.
+            using var provider = SteamDetailsFixture.WithoutDetail(GameId, testCase.Value);
+
+            // Act.
+            var game = await provider.Client.TryGetSteamAppAsync(
+                GameId,
+                SteamCountryCode.USA,
+                SteamResponseLanguage.English,
+                provider.Token
+            );
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
+            game.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_CanceledByCaller_PropagatesCancellation()
+        {
+            // Arrange.
+            var sample = SteamGameDetailsCases.PaidGame;
+            using var provider = new SteamDetailsFixture(GameId, sample.Fixture, sample.Language);
+            var token = new CancellationToken(canceled: true);
+
+            // Act.
+            var getGame = () => provider.Client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, sample.Language, token);
+
+            // Assert.
+            await getGame.Should().ThrowAsync<OperationCanceledException>();
+            provider.Server.StatusCodes.Should().BeEmpty();
+        }
 
         [Theory]
         [ClassData(typeof(SteamGameDetailsCases))]

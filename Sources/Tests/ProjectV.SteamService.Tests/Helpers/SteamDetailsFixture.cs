@@ -1,11 +1,18 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using ProjectV.ContractTests;
 using ProjectV.Models.Data;
 using ProjectV.SteamService.Models;
+using ProjectV.SteamService.Tests.Helpers.Stubs.Http;
+using ProjectV.SteamService.Tests.TestCases;
+using WireMock.Matchers.Request;
 using WireMock.RequestBuilders;
+using static ProjectV.SteamService.Tests.Helpers.Stubs.Http.CatalogResponse;
 
 namespace ProjectV.SteamService.Tests.Helpers
 {
@@ -20,18 +27,17 @@ namespace ProjectV.SteamService.Tests.Helpers
         public CancellationToken Token => _timeout.Token;
 
         public SteamDetailsFixture(int appId, string fixture, SteamResponseLanguage language)
+            : this(ContractServer.Start(DetailsRequest(appId, "US", language), fixture))
         {
-            Server = ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/api/appdetails")
-                    .WithParam("appids", appId.ToString(CultureInfo.InvariantCulture))
-                    .WithParam("cc", "US")
-                    .WithParam("l", language.ToString().ToLowerInvariant()),
-                fixture
-            );
+        }
+
+        private SteamDetailsFixture(ContractServer server)
+        {
+            Server = server;
             try
             {
                 _timeout = new CancellationTokenSource(ContractServer.Timeout);
-                Client = new SteamApiClient(CreateConfig(Server, "test-key"));
+                Client = SteamTestClient.Create(new StubSteamCatalogHandler([]), Server);
             }
             catch
             {
@@ -41,16 +47,53 @@ namespace ProjectV.SteamService.Tests.Helpers
             }
         }
 
-        internal static SteamWebApiLib.SteamApiConfig CreateConfig(ContractServer server, string apiKey)
+        public static SteamDetailsFixture WithPrice(int appId, int cents)
         {
-            string authority = server.Address.GetLeftPart(UriPartial.Authority);
-            return new SteamWebApiLib.SteamApiConfig
-            {
-                ApiKey = apiKey,
-                SteamPoweredBaseUrl = authority,
-                SteamStoreBaseUrl = authority,
-                RetryAttempts = 0,
-            };
+            return FromPaidGame(
+                appId,
+                data => data["price_overview"] = new JsonObject
+                {
+                    ["currency"] = "USD",
+                    ["initial"] = cents,
+                    ["final"] = cents,
+                    ["discount_percent"] = 0,
+                }
+            );
+        }
+
+        public static SteamDetailsFixture WithoutDetail(int appId, MissingSteamDetail missing)
+        {
+            return FromPaidGame(
+                appId,
+                data =>
+                {
+                    var parent = missing.Parent is null ? data : data[missing.Parent]!.AsObject();
+                    if (!parent.Remove(missing.Field))
+                    {
+                        throw new InvalidDataException($"The fixture does not contain {missing.Field}.");
+                    }
+                }
+            );
+        }
+
+        private static SteamDetailsFixture FromPaidGame(int appId, Action<JsonObject> change)
+        {
+            var sample = SteamGameDetailsCases.PaidGame;
+            var response = JsonNode.Parse(ContractServer.ReadFixture(sample.Fixture))!;
+            change(response[appId.ToString(CultureInfo.InvariantCulture)]!["data"]!.AsObject());
+
+            var request = DetailsRequest(appId, "US", sample.Language);
+            return new SteamDetailsFixture(ContractServer.StartWithJson(request, response.ToJsonString()));
+        }
+
+        internal static IRequestMatcher DetailsRequest(int appId, string country, SteamResponseLanguage language)
+        {
+            return Request.Create().UsingGet().WithPath("/api/appdetails")
+                .WithParam("appids", appId.ToString(CultureInfo.InvariantCulture))
+                .WithParam("cc", country)
+                .WithParam("l", language.ToString().ToLowerInvariant())
+                .WithHeader(headers => !headers.Keys.Contains(KeyHeader, StringComparer.OrdinalIgnoreCase))
+                .WithUrl(url => !url.Contains(ApiKey, StringComparison.OrdinalIgnoreCase));
         }
 
         public static async Task<SteamCall> InCultureAsync(string cultureName, Func<Task<SteamGameInfo?>> getGame)

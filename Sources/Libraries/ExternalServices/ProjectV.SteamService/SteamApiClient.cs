@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Globalization;
-using System.Net.Http;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -9,7 +9,6 @@ using ProjectV.Models.Data;
 using ProjectV.SteamService.Mappers;
 using ProjectV.SteamService.Models;
 using SteamWebApiLib;
-using SteamWebApiLib.Models.AppDetails;
 
 namespace ProjectV.SteamService
 {
@@ -20,41 +19,45 @@ namespace ProjectV.SteamService
         /// </summary>
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<SteamApiClient>();
 
-        private static readonly HttpClient SharedCatalogClient = new(SteamCatalog.CreateHandler());
-        internal HttpClient CatalogClient { get; }
-
-        /// <summary>
-        /// Third-party helper class to make a calls to Steam API.
-        /// </summary>
         private readonly SteamWebApiLib.SteamApiClient _steamApiClient;
 
         /// <inheritdoc />
         public string ApiKey { get; }
 
 
-        public SteamApiClient(string apiKey, HttpClient? catalogClient = null)
-            : this(
-                new SteamApiConfig
-                {
-                    ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey)),
-                    SteamStoreBaseUrl = "https://store.steampowered.com",
-                },
-                catalogClient
-            )
+        public SteamApiClient(string apiKey)
+            : this(apiKey, static config => new SteamWebApiLib.SteamApiClient(config))
         {
         }
 
-        internal SteamApiClient(SteamApiConfig config, HttpClient? catalogClient = null)
+        internal SteamApiClient(string apiKey, Func<SteamApiConfig, SteamWebApiLib.SteamApiClient> createClient)
         {
-            ApiKey = config.ApiKey;
-            CatalogClient = catalogClient ?? SharedCatalogClient;
-            _steamApiClient = new SteamWebApiLib.SteamApiClient(config);
+            ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
+            _steamApiClient = createClient(new SteamApiConfig
+            {
+                ApiKey = ApiKey,
+                CatalogGamesOnly = true,
+            });
         }
 
-        public Task<SteamBriefInfoContainer> GetAppListAsync(
+        public async Task<SteamBriefInfoContainer> GetAppListAsync(
             CancellationToken token = default)
         {
-            return SteamCatalog.LoadAsync(CatalogClient, ApiKey, token);
+            var catalog = await _steamApiClient.GetAppListAsync(token);
+            var apps = catalog.Apps ?? throw new InvalidDataException("Steam returned no catalog.");
+            var results = new SteamBriefInfo[apps.Length];
+            for (int i = 0; i < apps.Length; ++i)
+            {
+                token.ThrowIfCancellationRequested();
+                var app = apps[i];
+                if (app?.Name is null)
+                {
+                    throw new InvalidDataException("Steam returned an incomplete catalog entry.");
+                }
+
+                results[i] = new SteamBriefInfo(app.AppId, app.Name);
+            }
+            return new SteamBriefInfoContainer(results);
         }
 
         public async Task<SteamGameInfo?> TryGetSteamAppAsync(int appId,
@@ -66,14 +69,20 @@ namespace ProjectV.SteamService
 
             try
             {
-                var response = await GetAppDetailsAsync(appId, countryCode, language, token);
+                var response = await _steamApiClient.GetSteamAppAsync(
+                    appId, (CountryCode) countryCode, (Language) language, token
+                );
                 var dateCulture = language switch
                 {
                     SteamResponseLanguage.English => CultureInfo.InvariantCulture,
                     SteamResponseLanguage.German => CultureInfo.GetCultureInfo("de-DE"),
                     _ => CultureInfo.CurrentCulture,
                 };
-                return response is null ? null : DataMapperSteamGame.Transform(response, dateCulture);
+                return DataMapperSteamGame.Transform(response, dateCulture);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -81,31 +90,6 @@ namespace ProjectV.SteamService
                                  $"\"{appId.ToString()}\".");
 
                 return null;
-            }
-        }
-
-        private async Task<SteamApp?> GetAppDetailsAsync(
-            int appId,
-            SteamCountryCode countryCode,
-            SteamResponseLanguage language,
-            CancellationToken token
-        )
-        {
-            // SteamWebApiLib 1.1.0 inserts a decimal point and parses prices in the current culture.
-            var previous = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-                return await _steamApiClient.GetSteamAppAsync(
-                    appId,
-                    (CountryCode) countryCode,
-                    (Language) language,
-                    token
-                );
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = previous;
             }
         }
 
