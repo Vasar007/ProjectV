@@ -1,6 +1,6 @@
 # ProjectV
 
-[![Latest release][release]][latest] [![Build on master][build]][ci]
+[![Latest release]][latest] [![Build on master]][ci] [![CodeQL on master]][scan]
 
 Evaluate your things (movies, games, books e.t.c.) automatically based on popular databases with ratings.
 
@@ -33,10 +33,12 @@ Telegram tests locally.
 See [CI and releases](CONTRIBUTING.md#ci-scope) to find the coverage
 report, diagnose a failed check or see what happens after a merge.
 
-[release]: https://img.shields.io/github/v/release/Vasar007/ProjectV
-[build]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml/badge.svg?branch=master
+[latest release]: https://img.shields.io/github/v/release/Vasar007/ProjectV
+[build on master]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml/badge.svg?branch=master
+[codeql on master]: https://github.com/Vasar007/ProjectV/actions/workflows/codeql-analysis.yml/badge.svg?branch=master
 [latest]: https://github.com/Vasar007/ProjectV/releases/latest
 [ci]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml?query=branch%3Amaster
+[scan]: https://github.com/Vasar007/ProjectV/actions/workflows/codeql-analysis.yml?query=branch%3Amaster
 [scenarios]: Docs/Testing/Scenarios/projectv-scenario-tests-overview.md
 [tests]: Docs/Testing/Coverage/test-coverage.md
 
