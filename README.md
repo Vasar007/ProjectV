@@ -1,10 +1,6 @@
 # ProjectV
 
-[![License](https://img.shields.io/hexpm/l/plug.svg)](https://github.com/Vasar007/ProjectV/blob/master/LICENSE)
-[![Build](https://github.com/Vasar007/ProjectV/actions/workflows/build.yml/badge.svg)](https://github.com/Vasar007/ProjectV/actions/workflows/build.yml)
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FProjectV.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FProjectV?ref=badge_shield)
-
-[![GitHub wiki](https://img.shields.io/badge/Docs-GitHub%20wiki-brightgreen)](https://github.com/Vasar007/ProjectV/wiki)
+[![Latest release]][latest] [![Build on master]][ci] [![CodeQL on master]][scan]
 
 Evaluate your things (movies, games, books e.t.c.) automatically based on popular databases with ratings.
 
@@ -37,12 +33,20 @@ Telegram tests locally.
 See [CI and releases](CONTRIBUTING.md#ci-scope) to find the coverage
 report, diagnose a failed check or see what happens after a merge.
 
+[latest release]: https://img.shields.io/github/v/release/Vasar007/ProjectV
+[build on master]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml/badge.svg?branch=master
+[codeql on master]: https://github.com/Vasar007/ProjectV/actions/workflows/codeql-analysis.yml/badge.svg?branch=master
+[latest]: https://github.com/Vasar007/ProjectV/releases/latest
+[ci]: https://github.com/Vasar007/ProjectV/actions/workflows/build.yml?query=branch%3Amaster
+[scan]: https://github.com/Vasar007/ProjectV/actions/workflows/codeql-analysis.yml?query=branch%3Amaster
 [scenarios]: Docs/Testing/Scenarios/projectv-scenario-tests-overview.md
 [tests]: Docs/Testing/Coverage/test-coverage.md
 
 ## Set up project guide
 
-You can read full instruction in project [Wiki](https://github.com/Vasar007/ProjectV/wiki/Set-up-project).
+[![GitHub wiki](https://img.shields.io/badge/wiki-guides-0969da)](https://github.com/Vasar007/ProjectV/wiki)
+
+Follow the [setup instructions](https://github.com/Vasar007/ProjectV/wiki/Set-up-project).
 
 ### EF Core migrations (development)
 
@@ -58,6 +62,9 @@ when this variable is unset — there is no hardcoded fallback.
 
 ## License information
 
-This project is licensed under the terms of the [Apache License 2.0](LICENSE).
+[![Apache License 2.0][license-badge]][license] [![FOSSA Status][fossa]][report]
 
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FProjectV.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FProjectV?ref=badge_large)
+[license-badge]: https://img.shields.io/github/license/Vasar007/ProjectV
+[license]: LICENSE
+[fossa]: https://app.fossa.io/api/projects/git%2Bgithub.com%2FVasar007%2FProjectV.svg?type=shield
+[report]: https://app.fossa.io/projects/git%2Bgithub.com%2FVasar007%2FProjectV?ref=badge_shield
