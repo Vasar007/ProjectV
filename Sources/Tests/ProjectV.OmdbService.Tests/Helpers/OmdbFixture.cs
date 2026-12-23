@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Net;
 using ProjectV.ContractTests;
 using WireMock.Matchers.Request;
 using WireMock.RequestBuilders;
@@ -8,23 +9,37 @@ namespace ProjectV.OmdbService.Tests.Helpers
 {
     internal sealed class OmdbFixture : IDisposable
     {
+        public const string ApiKey = "test-key";
+
         public ContractServer Server { get; }
         public OmdbClient Client { get; }
 
         public OmdbFixture(string title, string fixture, string culture = "")
+            : this(ContractServer.Start(MovieRequest(title), fixture), culture)
         {
-            Server = ContractServer.Start(MovieRequest(title), fixture);
+        }
+
+        private OmdbFixture(ContractServer server, string culture)
+        {
+            Server = server;
             try
             {
                 // The server selects the invariant culture at startup.
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-                Client = new OmdbClient("test-key");
+                Client = new OmdbClient(ApiKey, Server.Address);
             }
             catch
             {
                 Server.Dispose();
                 throw;
             }
+        }
+
+        public static OmdbFixture WithRejectedKey(string title)
+        {
+            const string body = "{\"Response\":\"False\",\"Error\":\"Invalid API key!\"}";
+            var server = ContractServer.StartWithJson(MovieRequest(title), body, HttpStatusCode.Unauthorized);
+            return new OmdbFixture(server, culture: "");
         }
 
         public void AddMovie(string title, string fixture)

@@ -88,6 +88,63 @@ namespace ProjectV.OmdbService.Tests
             movie.Should().BeNull();
         }
 
+        [Theory]
+        [ClassData(typeof(ReservedTitleCases))]
+        public async Task TryGetItemByTitleAsync_TitleWithReservedCharacter_SendsTheWholeTitle(TestCase<string> testCase)
+        {
+            // Arrange.
+            string title = testCase.Value;
+            using var provider = new OmdbFixture(title, "movie-by-title-success.json");
+
+            // Act.
+            var movie = await provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
+            provider.RequestsFor(title).Should().Be(1);
+            movie.Should().NotBeNull();
+        }
+
+        [Fact]
+        public async Task TryGetItemByTitleAsync_RejectedKey_LogsTheStatusWithoutTheKey()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = OmdbFixture.WithRejectedKey(title);
+            using var log = new LogCapture();
+
+            // Act.
+            var movie = await provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(401);
+            movie.Should().BeNull();
+            log.Lines.Should().Contain(line => line.StartsWith("Warn") && line.Contains("401"));
+            log.Lines.Should().NotContain(line => line.Contains(OmdbFixture.ApiKey));
+        }
+
+        #endregion
+
+        #region CreateClient Tests
+
+        [Fact]
+        public async Task CreateClient_SendsTheKeyOnlyOverHttps()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = new OmdbFixture(title, "movie-by-title-success.json");
+            using var client = OmdbClientFactory.CreateClient(OmdbFixture.ApiKey);
+
+            // Act.
+            await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            provider.Server.Destinations.Should().NotBeEmpty();
+            provider.Server.Destinations.Should().OnlyContain(
+                address => address.GetLeftPart(UriPartial.Path) == "https://www.omdbapi.com/"
+            );
+        }
+
         #endregion
     }
 }
