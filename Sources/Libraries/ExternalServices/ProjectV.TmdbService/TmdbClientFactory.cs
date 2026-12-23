@@ -9,7 +9,7 @@ namespace ProjectV.TmdbService
             apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
             maxRetryCount.ThrowIfValueIsOutOfRange(nameof(maxRetryCount), 0, int.MaxValue);
 
-            return new TmdbClient(apiKey)
+            return new TmdbClient(apiKey, useSsl: true)
             {
                 MaxRetryCount = maxRetryCount
             };

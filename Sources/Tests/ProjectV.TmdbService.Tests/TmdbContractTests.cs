@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
@@ -65,6 +66,28 @@ namespace ProjectV.TmdbService.Tests
             page.Page.Should().Be(1);
             page.TotalPages.Should().Be(0);
             page.TotalResults.Should().Be(0);
+        }
+
+        #endregion
+
+        #region CreateClient Tests
+
+        [Fact]
+        public async Task CreateClient_SendsTheKeyOnlyOverHttps()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = TmdbFixture.ForSearch(title, "search-movie-success.json");
+            using var client = TmdbClientFactory.CreateClient(TmdbFixture.ApiKey, maxRetryCount: 0);
+
+            // Act.
+            await client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            provider.Server.Destinations.Should().NotBeEmpty();
+            provider.Server.Destinations.Should().OnlyContain(
+                address => address.GetLeftPart(UriPartial.Path) == "https://api.themoviedb.org/3/search/movie"
+            );
         }
 
         #endregion
