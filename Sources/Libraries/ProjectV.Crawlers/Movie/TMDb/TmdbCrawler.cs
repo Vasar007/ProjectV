@@ -34,6 +34,9 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         /// </summary>
         private readonly HashSet<BasicInfo> _searchResults;
 
+        /// <summary>
+        /// Synchronization object for lock statement.
+        /// </summary>
         private readonly object _syncRoot = new();
 
         /// <summary>
@@ -114,7 +117,13 @@ namespace ProjectV.Crawlers.Movie.Tmdb
                 GlobalMessageHandler.OutputMessage($"Got {searchResult.Title} from \"{Tag}\".");
             }
 
-            if (_searchResults.Add(searchResult))
+            bool isNew;
+            lock (_syncRoot)
+            {
+                isNew = _searchResults.Add(searchResult);
+            }
+
+            if (isNew)
             {
                 yield return searchResult;
             }

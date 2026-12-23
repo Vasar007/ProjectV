@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 using Acolyte.Assertions;
 using ProjectV.Communication;
 using ProjectV.Logging;
@@ -31,6 +32,12 @@ namespace ProjectV.Crawlers.Game.Steam
         /// further work.
         /// </summary>
         private readonly HashSet<BasicInfo> _searchResults;
+
+        /// <summary>
+        /// Lets one search at a time request a game, because Steam limits the request rate, and
+        /// guards the search results.
+        /// </summary>
+        private readonly SemaphoreSlim _requestLock = new(1, 1);
 
         #region ITagable Implementation
 
@@ -85,9 +92,20 @@ namespace ProjectV.Crawlers.Game.Steam
                 yield break;
             }
 
-            var response = await _steamApiClient.TryGetSteamAppAsync(
-                appId.Value, SteamCountryCode.Russia, SteamResponseLanguage.English
-            );
+            SteamGameInfo? response;
+            bool isNew;
+            await _requestLock.WaitAsync();
+            try
+            {
+                response = await _steamApiClient.TryGetSteamAppAsync(
+                    appId.Value, SteamCountryCode.Russia, SteamResponseLanguage.English
+                );
+                isNew = response is not null && _searchResults.Add(response);
+            }
+            finally
+            {
+                _requestLock.Release();
+            }
 
             if (response is null)
             {
@@ -103,7 +121,7 @@ namespace ProjectV.Crawlers.Game.Steam
                 GlobalMessageHandler.OutputMessage($"Got {response} from \"{Tag}\".");
             }
 
-            if (_searchResults.Add(response))
+            if (isNew)
             {
                 yield return response;
             }

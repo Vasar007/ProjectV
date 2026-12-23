@@ -5,6 +5,7 @@ using Acolyte.Linq;
 using AwesomeAssertions;
 using ProjectV.ContractTests;
 using ProjectV.Models.Internal;
+using ProjectV.Tests.Searches;
 using ProjectV.TmdbService.Tests.Helpers;
 using ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb;
 using Xunit;
@@ -128,6 +129,38 @@ namespace ProjectV.TmdbService.Tests
             movies.Should().ContainSingle().Which.Title.Should().Be(title);
             client.ConfigurationRequests.Should().Be(2);
             TmdbServiceConfiguration.HasValue.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task GetResponse_SimultaneousFirstSearches_LoadTheConfigurationOnce()
+        {
+            // Arrange.
+            var titles = SimultaneousSearch.CreateTitles(1);
+            var client = new StubTmdbClient(configurationDelay: TimeSpan.FromMilliseconds(100));
+            using var configuration = new TmdbConfigurationScope();
+            using var crawler = TmdbCrawlerFactory.Create(client);
+
+            // Act.
+            var found = await SimultaneousSearch.FindTitlesAsync(crawler, titles);
+
+            // Assert.
+            client.ConfigurationRequests.Should().Be(1);
+            found.Should().Equal(titles);
+        }
+
+        [Fact]
+        public async Task GetResponse_SimultaneousSearches_ReturnEachMovieOnce()
+        {
+            // Arrange.
+            var titles = SimultaneousSearch.CreateTitles(5000);
+            using var configuration = new TmdbConfigurationScope();
+            using var crawler = TmdbCrawlerFactory.Create(new StubTmdbClient());
+
+            // Act.
+            var found = await SimultaneousSearch.FindTitlesAsync(crawler, titles);
+
+            // Assert.
+            found.Should().Equal(titles);
         }
 
         #endregion

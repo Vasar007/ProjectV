@@ -6,11 +6,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Crawlers\ProjectV.Crawlers.csproj" />
     <ProjectReference Include="$(SolutionDir)Libraries\ExternalServices\ProjectV.OmdbService\ProjectV.OmdbService.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="..\Fixtures\ContractServer.cs" Link="ContractServer.cs" />
+    <Compile Include="..\Shared\Searches\*.cs" Link="Shared\Searches\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Fixtures\Omdb\*.json" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -11,6 +11,7 @@ namespace ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb
     internal sealed class StubTmdbClient : ITmdbClient
     {
         private readonly Exception? _configurationFailure;
+        private readonly TimeSpan _configurationDelay;
         private int _configurationRequests;
 
         public int ConfigurationRequests => _configurationRequests;
@@ -25,9 +26,10 @@ namespace ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb
         public string ApiKey => TmdbFixture.ApiKey;
         public IWebProxy WebProxy => throw new NotSupportedException();
 
-        public StubTmdbClient(Exception? configurationFailure = null)
+        public StubTmdbClient(Exception? configurationFailure = null, TimeSpan configurationDelay = default)
         {
             _configurationFailure = configurationFailure;
+            _configurationDelay = configurationDelay;
         }
 
         public Task<TmdbSearchContainer?> TrySearchMovieAsync(
@@ -62,6 +64,8 @@ namespace ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb
                 return FirstConfiguration;
             }
 
+            // The caller has no task yet, so the other searches arrive before it can store one.
+            Thread.Sleep(_configurationDelay);
             return _configurationFailure is null
                 ? Task.FromResult(new TmdbServiceConfigurationInfo(string.Empty, string.Empty, [], []))
                 : Task.FromException<TmdbServiceConfigurationInfo>(_configurationFailure);
