@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Acolyte.Assertions;
 using FileHelpers;
 using ProjectV.Logging;
@@ -53,15 +54,15 @@ namespace ProjectV.IO.Input.File
             // Use HashSet to avoid duplicated data which can produce errors in further work.
             var result = new HashSet<string>();
 
-            using var engine = new FileHelperAsyncEngine<InputFileData>();
-            using (engine.BeginReadFile(filename))
+            // With one column, a comma can only be a part of the title.
+            IEnumerable<string> thingNames = HasOneColumn(filename)
+                ? System.IO.File.ReadLines(filename).Skip(1).Where(line => !string.IsNullOrWhiteSpace(line))
+                : ReadRecords(filename);
+            foreach (string thingName in thingNames)
             {
-                foreach (InputFileData record in engine)
+                if (result.Add(thingName))
                 {
-                    if (result.Add(record.thingName))
-                    {
-                        yield return record.thingName;
-                    }
+                    yield return thingName;
                 }
             }
         }
@@ -79,5 +80,23 @@ namespace ProjectV.IO.Input.File
         }
 
         #endregion
+
+        private static bool HasOneColumn(string filename)
+        {
+            string? header = System.IO.File.ReadLines(filename).FirstOrDefault();
+            return header is null || !header.Contains(',');
+        }
+
+        private static IEnumerable<string> ReadRecords(string filename)
+        {
+            using var engine = new FileHelperAsyncEngine<InputFileData>();
+            using (engine.BeginReadFile(filename))
+            {
+                foreach (InputFileData record in engine)
+                {
+                    yield return record.thingName;
+                }
+            }
+        }
     }
 }

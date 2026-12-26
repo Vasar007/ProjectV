@@ -131,6 +131,66 @@ namespace ProjectV.InputProcessing.Tests
         }
 
         [Fact]
+        public void ReadThingNames_PreservesUnquotedCommasInASingleCommaSeparatedColumn()
+        {
+            // Arrange.
+            var reader = CsvInput.CreateReader(filterByStatus: false);
+            using var csv = new CsvTestScope(CultureInfo.InvariantCulture);
+            csv.Write("Thing Name\nMoon, Part 1\nDune,\n,\n\"Moon, Part 2\"\n");
+
+            // Act.
+            var titles = reader.ReadThingNames(csv.FilePath).ToArray();
+
+            // Assert.
+            titles.Should().Equal("Moon, Part 1", "Dune", "Moon, Part 2");
+        }
+
+        [Fact]
+        public void ReadThingNames_KeepsAQuotedTrailingCommaBeforeEmptyFields()
+        {
+            // Arrange.
+            var reader = CsvInput.CreateReader(filterByStatus: false);
+            using var csv = new CsvTestScope(CultureInfo.InvariantCulture);
+            csv.Write("Thing Name\n\"Moon,\",\nDune,,\n");
+
+            // Act.
+            var titles = reader.ReadThingNames(csv.FilePath).ToArray();
+
+            // Assert.
+            titles.Should().Equal("Moon,", "Dune");
+        }
+
+        [Fact]
+        public void ReadThingNames_PreservesCommasInAOneColumnTextFile()
+        {
+            // Arrange.
+            var reader = CsvInput.CreateReader(filterByStatus: false);
+            using var text = new CsvTestScope(CultureInfo.InvariantCulture, ".txt");
+            text.Write("Thing Name\nMoon, Part 1\n\nDune\nMoon, Part 1\n");
+
+            // Act.
+            var titles = reader.ReadThingNames(text.FilePath).ToArray();
+
+            // Assert.
+            titles.Should().Equal("Moon, Part 1", "Dune");
+        }
+
+        [Fact]
+        public void ReadThingNames_RejectsAnExtraFieldInATextFileWithSeveralColumns()
+        {
+            // Arrange.
+            var reader = CsvInput.CreateReader(filterByStatus: false);
+            using var text = new CsvTestScope(CultureInfo.InvariantCulture, ".txt");
+            text.Write("Thing Name,Status\nMoon,Watched\n");
+
+            // Act.
+            Action read = () => reader.ReadThingNames(text.FilePath).ToArray();
+
+            // Assert.
+            read.Should().Throw<FileHelpers.FileHelpersException>();
+        }
+
+        [Fact]
         public void ReadThingNames_RejectsAnUnclosedQuotedTitle()
         {
             // Arrange.

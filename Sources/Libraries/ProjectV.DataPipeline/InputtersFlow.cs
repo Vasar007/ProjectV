@@ -51,7 +51,7 @@ namespace ProjectV.DataPipeline
         private void InitFlow(IEnumerable<Func<string, IEnumerable<string>>> inputters)
         {
             var inputFlows = inputters.Select(inputter =>
-                DataflowUtils.FromDelegate(inputter, DataflowOptions.Default)
+                DataflowUtils.FromDelegate(ReadTrimmedTitles(inputter), DataflowOptions.Default)
             );
             var hasInputters = false;
             foreach (Dataflow<string, string> inputFlow in inputFlows)
@@ -73,6 +73,14 @@ namespace ProjectV.DataPipeline
 
             RegisterChild(_inputBroadcaster);
             RegisterChild(_resultTransformer);
+        }
+
+        private static Func<string, IEnumerable<string>> ReadTrimmedTitles(
+            Func<string, IEnumerable<string>> inputter)
+        {
+            return storageName => inputter(storageName)
+                .Where(title => !string.IsNullOrWhiteSpace(title))
+                .Select(title => title.Trim());
         }
 
         private bool FilterInputData(string inputtersData)

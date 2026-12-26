@@ -11,6 +11,7 @@ namespace ProjectV.Core.Tests.Helpers.Generators.Shells
 {
     internal sealed class ShellDataGenerator
     {
+        public const string DefaultInputName = "input";
         public const string DefaultOutputName = "output";
 
         public static ShellDataGenerator Instance { get; } = new();
@@ -37,7 +38,7 @@ namespace ProjectV.Core.Tests.Helpers.Generators.Shells
 
         public InputManager CreateInputManager()
         {
-            return new InputManager("input");
+            return new InputManager(DefaultInputName);
         }
 
         public StubShellBuilder CreateBuilder()

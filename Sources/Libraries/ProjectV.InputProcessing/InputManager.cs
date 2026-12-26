@@ -89,7 +89,10 @@ namespace ProjectV.IO.Input
 
             var inputtersFunc = _inputters.Select(inputter =>
                 new Func<string, IEnumerable<string>>(
-                    input => TryReadThingNames(inputter, input)
+                    input => TryReadThingNames(
+                        inputter,
+                        string.IsNullOrWhiteSpace(input) ? _defaultStorageName : input
+                    )
                 )
             );
 
