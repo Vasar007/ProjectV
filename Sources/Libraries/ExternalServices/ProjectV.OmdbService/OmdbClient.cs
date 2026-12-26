@@ -25,7 +25,8 @@ namespace ProjectV.OmdbService
             MetadataPropertyHandling = MetadataPropertyHandling.Ignore,
             DateParseHandling = DateParseHandling.None,
             // A malformed optional field must not lose the movie. The mapper checks the required fields.
-            Error = static (_, args) => args.ErrorContext.Handled = true,
+            Error = static (_, args) => args.ErrorContext.Handled =
+                args.ErrorContext.Member is not null && args.ErrorContext.Error is not JsonReaderException,
         };
 
         private readonly HttpClient _httpClient;
@@ -58,33 +59,35 @@ namespace ProjectV.OmdbService
             _logger.Info($"Getting OMDb item by title \"{title}\" " +
                          $"[fullPlot: {fullPlot.ToString()}].");
 
+            using var reply = await _httpClient.GetAsync(CreateQuery(title, fullPlot));
+            if (!reply.IsSuccessStatusCode)
+            {
+                string message = $"OMDb answered the request for \"{title}\" with HTTP status " +
+                                 $"{((int) reply.StatusCode).ToString()} ({reply.StatusCode.ToString()}).";
+                _logger.Warn(message);
+                throw new HttpRequestException(message, null, reply.StatusCode);
+            }
+
+            string json = await reply.Content.ReadAsStringAsync();
             Item? response;
             try
             {
-                using var reply = await _httpClient.GetAsync(CreateQuery(title, fullPlot));
-                if (!reply.IsSuccessStatusCode)
-                {
-                    _logger.Warn($"OMDb answered the request for \"{title}\" with HTTP status " +
-                                 $"{((int) reply.StatusCode).ToString()} ({reply.StatusCode.ToString()}).");
-
-                    return null;
-                }
-
-                string json = await reply.Content.ReadAsStringAsync();
                 response = JsonConvert.DeserializeObject<Item>(json, _serializerSettings);
             }
-            catch (Exception ex)
+            catch (JsonException)
             {
-                _logger.Warn(ex, $"Exception occurred during processing response for \"{title}\".");
+                throw new HttpRequestException("OMDb returned an unreadable response.");
+            }
 
+            if (string.Equals(response?.Response, "False", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(response?.Error, "Movie not found!", StringComparison.OrdinalIgnoreCase))
+            {
                 return null;
             }
 
             if (response is null || !string.Equals(response.Response, "True", StringComparison.OrdinalIgnoreCase))
             {
-                _logger.Warn($"Got response for \"{title}\" with negative result.");
-
-                return null;
+                throw new HttpRequestException("OMDb did not answer the movie search.");
             }
 
             var movie = DataMapperOmdbMovie.TryTransform(response);

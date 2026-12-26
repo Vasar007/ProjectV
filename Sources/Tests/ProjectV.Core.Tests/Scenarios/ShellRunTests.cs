@@ -36,6 +36,21 @@ namespace ProjectV.Core.Tests.Scenarios
         #region Run Tests
 
         [Fact]
+        public async Task Run_WhenTheOmdbConnectionDrops_ReturnsErrorWithoutSaving()
+        {
+            // Arrange.
+            var outage = new OmdbOutage();
+
+            // Act.
+            var status = await outage.RunAsync(Query, Timeout);
+
+            // Assert.
+            outage.Connections.Should().BePositive();
+            status.Should().Be(ServiceStatus.Error);
+            outage.Output.Attempts.Should().BeEmpty();
+        }
+
+        [Fact]
         public async Task Run_WhenTheOutputAcceptsTheRating_SavesTheAppraisedMovieAndReturnsOk()
         {
             // Arrange.

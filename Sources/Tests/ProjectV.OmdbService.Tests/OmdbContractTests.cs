@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
@@ -106,6 +108,57 @@ namespace ProjectV.OmdbService.Tests
         }
 
         [Fact]
+        public async Task TryGetItemByTitleAsync_RateLimited_ReportsFailureAndAllowsTheNextSearch()
+        {
+            // Arrange.
+            const string title = "Limited";
+            var next = MovieCultureCases.Grouped;
+            using var provider = OmdbFixture.WithResponse(title, "{}", HttpStatusCode.TooManyRequests);
+            provider.AddMovie(next.Title, next.Fixture);
+
+            // Act.
+            var search = () => provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            var failure = await search.Should().ThrowAsync<HttpRequestException>();
+            failure.Which.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+            var movie = await provider.Client.TryGetItemByTitleAsync(next.Title).WaitAsync(ContractServer.Timeout);
+            movie!.Title.Should().Be(next.Title);
+            provider.Server.StatusCodes.Should().Equal(429, 200);
+        }
+
+        [Fact]
+        public async Task TryGetItemByTitleAsync_QuotaErrorWithHttpSuccess_ReportsFailure()
+        {
+            // Arrange.
+            const string title = "Limited";
+            const string body = """{"Response":"False","Error":"Request limit reached!"}""";
+            using var provider = OmdbFixture.WithResponse(title, body);
+
+            // Act.
+            var search = () => provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            await search.Should().ThrowAsync<HttpRequestException>();
+            provider.Server.StatusCodes.Should().Equal(200);
+        }
+
+        [Fact]
+        public async Task TryGetItemByTitleAsync_TruncatedReply_ReportsFailure()
+        {
+            // Arrange.
+            const string title = "Incomplete";
+            using var provider = OmdbFixture.WithResponse(title, "{\"Response\":\"True\",");
+
+            // Act.
+            var search = () => provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            await search.Should().ThrowAsync<HttpRequestException>();
+            provider.Server.StatusCodes.Should().Equal(200);
+        }
+
+        [Fact]
         public async Task TryGetItemByTitleAsync_RejectedKey_LogsTheStatusWithoutTheKey()
         {
             // Arrange.
@@ -114,11 +167,13 @@ namespace ProjectV.OmdbService.Tests
             using var log = new LogCapture();
 
             // Act.
-            var movie = await provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+            var search = () => provider.Client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            var failure = await search.Should().ThrowAsync<HttpRequestException>();
+            failure.Which.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            failure.Which.ToString().Should().NotContain(OmdbFixture.ApiKey);
             provider.Server.StatusCodes.Should().Equal(401);
-            movie.Should().BeNull();
             log.Lines.Should().Contain(line => line.StartsWith("Warn") && line.Contains("401"));
             log.Lines.Should().NotContain(line => line.Contains(OmdbFixture.ApiKey));
         }
@@ -136,9 +191,10 @@ namespace ProjectV.OmdbService.Tests
             using var client = OmdbClientFactory.CreateClient(OmdbFixture.ApiKey);
 
             // Act.
-            await client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
+            var search = () => client.TryGetItemByTitleAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            await search.Should().ThrowAsync<HttpRequestException>();
             provider.Server.Destinations.Should().NotBeEmpty();
             provider.Server.Destinations.Should().OnlyContain(
                 address => address.GetLeftPart(UriPartial.Path) == "https://www.omdbapi.com/"
