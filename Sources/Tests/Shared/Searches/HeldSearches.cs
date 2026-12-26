@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -12,6 +13,10 @@ namespace ProjectV.Tests.Searches
 
         private readonly SemaphoreSlim _started = new(0);
         private readonly IReadOnlyDictionary<string, TaskCompletionSource<string>> _releases;
+        private readonly ConcurrentQueue<string> _startedTitles = new();
+
+        public bool ReturnMatches { get; init; } = true;
+        public string[] StartedTitles => _startedTitles.ToArray();
 
         public HeldSearches(IEnumerable<string> titles)
         {
@@ -23,6 +28,7 @@ namespace ProjectV.Tests.Searches
 
         public Task<string> HoldAsync(string title)
         {
+            _startedTitles.Enqueue(title);
             _started.Release();
             return _releases[title].Task.WaitAsync(Timeout);
         }
@@ -48,11 +54,26 @@ namespace ProjectV.Tests.Searches
             _releases[title].TrySetResult(result ?? title);
         }
 
-        public void ReleaseAll()
+        public async Task<string[]> StartsBeforeReleaseAsync(string held, int expected)
+        {
+            try
+            {
+                await WaitForStartsAsync(expected);
+                // Give an unbounded crawler time to start more titles while one reply is pending.
+                await Task.Delay(TimeSpan.FromMilliseconds(250));
+                return StartedTitles;
+            }
+            finally
+            {
+                Release(held);
+            }
+        }
+
+        public void ReleaseAll(string? except = null)
         {
             foreach (string title in _releases.Keys)
             {
-                Release(title);
+                if (title != except) Release(title);
             }
         }
 

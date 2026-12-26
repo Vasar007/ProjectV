@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using ProjectV.ContractTests;
+using ProjectV.Core.Tests.Helpers.Communication;
+using ProjectV.Core.Tests.Helpers.Stubs.Communication;
 using ProjectV.OmdbService.Tests.Helpers;
 using ProjectV.OmdbService.Tests.Helpers.Stubs.Omdb;
 using ProjectV.Tests.Searches;
@@ -10,6 +13,7 @@ using Xunit;
 
 namespace ProjectV.OmdbService.Tests
 {
+    [Collection(nameof(ContractServer))]
     [Trait("Category", "Unit")]
     public sealed class OmdbCrawlerTests
     {
@@ -36,6 +40,33 @@ namespace ProjectV.OmdbService.Tests
         #endregion
 
         #region CreateFlow Tests
+
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(0, false)]
+        [InlineData(2, true)]
+        [InlineData(2, false)]
+        public async Task CreateFlow_WhenOneSearchStalls_LimitsLaterStarts(int heldIndex, bool matches)
+        {
+            // Arrange.
+            const int window = 32;
+            var titles = SimultaneousSearch.CreateTitles(64);
+            var held = titles[heldIndex];
+            var searches = new HeldSearches(titles) { ReturnMatches = matches };
+            using var messages = new MessageHandlerScope(new StubMessageHandler());
+            searches.ReleaseAll(except: held);
+
+            // Act.
+            using var job = StartJob(searches, titles);
+            var started = await searches.StartsBeforeReleaseAsync(held, heldIndex + window);
+            var found = await job.GetTitlesAsync();
+
+            // Assert.
+            started.Length.Should().Be(heldIndex + window);
+            started.Order().Should().Equal(titles.Take(heldIndex + window));
+            searches.StartedTitles.Order().Should().Equal(titles);
+            found.Should().Equal(matches ? titles : Array.Empty<string>());
+        }
 
         [Fact]
         public async Task CreateFlow_WhenTwoTitlesFindTheSameMovie_KeepsItsFirstPosition()

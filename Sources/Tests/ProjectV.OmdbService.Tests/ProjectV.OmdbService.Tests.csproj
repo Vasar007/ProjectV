@@ -11,6 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\ProjectV.Core.Tests\Helpers\Communication\MessageHandlerScope.cs" Link="Helpers\Communication\MessageHandlerScope.cs" />
+    <Compile Include="..\ProjectV.Core.Tests\Helpers\Stubs\Communication\StubMessageHandler.cs" Link="Helpers\Stubs\Communication\StubMessageHandler.cs" />
     <Compile Include="..\Fixtures\ContractServer.cs" Link="ContractServer.cs" />
     <Compile Include="..\Shared\Searches\*.cs" Link="Shared\Searches\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Cases\*.cs" Link="Shared\Cases\%(Filename)%(Extension)" />

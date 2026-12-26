@@ -52,6 +52,7 @@ namespace ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb
             if (_searches is not null)
             {
                 query = await _searches.HoldAsync(query);
+                if (!_searches.ReturnMatches) return new TmdbSearchContainer(1, [], 0, 0);
             }
 
             var movie = new TmdbMovieInfo(
