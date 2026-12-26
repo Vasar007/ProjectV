@@ -110,6 +110,30 @@ namespace ProjectV.SteamService.Tests
         }
 
         [Fact]
+        public async Task GetResponse_SlowPagedRefresh_ReplacesTheOldCatalog()
+        {
+            // Arrange.
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var provider = new SteamCrawlerFixture(
+                [FinalPage],
+                nextResponses: [FirstPage, MiddlePage.HeldUntil(release.Task), FinalPage]
+            );
+            await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+            provider.Time.Advance(TimeSpan.FromHours(25));
+
+            // Act.
+            var lookup = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+            provider.Time.Advance(TimeSpan.FromSeconds(3));
+            release.SetResult();
+            var game = await lookup.WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            game.ThingId.Should().Be(730);
+            provider.NextRequests.Should().HaveCount(3);
+            provider.Storage.FindAppIdByName("Middle").Should().Be(30);
+        }
+
+        [Fact]
         public async Task GetResponse_FailedRefresh_KeepsTheOldCatalogAndWaitsBeforeTheNextTry()
         {
             // Arrange.
@@ -232,6 +256,7 @@ namespace ProjectV.SteamService.Tests
             try
             {
                 var lookup = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+                provider.Time.Advance(TimeSpan.FromSeconds(30));
                 var game = await lookup.WaitAsync(ContractServer.Timeout);
 
                 // Assert.

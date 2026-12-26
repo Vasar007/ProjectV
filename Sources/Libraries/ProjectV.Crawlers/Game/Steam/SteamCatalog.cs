@@ -28,8 +28,8 @@ namespace ProjectV.Crawlers.Game.Steam
         /// </summary>
         private static readonly TimeSpan _retryDelay = TimeSpan.FromMinutes(10);
 
-        // A refresh should not hold up a search that the previous list can answer.
-        private static readonly TimeSpan _refreshTimeout = TimeSpan.FromSeconds(2);
+        // The deadline covers the whole catalog, including all pages and retries.
+        private static readonly TimeSpan _refreshTimeout = TimeSpan.FromSeconds(30);
 
         public static SteamCatalog Global { get; } = new(GlobalSteamAppsStorage.Instance, TimeProvider.System);
 
@@ -88,7 +88,7 @@ namespace ProjectV.Crawlers.Game.Steam
         private async Task LoadAsync(ISteamApiClient client)
         {
             bool refresh = !_storage.IsEmpty;
-            using var timeout = refresh ? new CancellationTokenSource(_refreshTimeout) : null;
+            using var timeout = refresh ? new CancellationTokenSource(_refreshTimeout, _timeProvider) : null;
             TimeSpan delay;
             try
             {
