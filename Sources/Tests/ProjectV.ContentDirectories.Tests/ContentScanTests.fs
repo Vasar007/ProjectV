@@ -147,6 +147,21 @@ let ``Links back to a selected folder alias and its child do not repeat movies``
         let actual = groups.Values |> Seq.concat |> Seq.sort |> Seq.toList
         let expected = getPaths tree [ "Alias/root.mkv"; "Alias/A/film.mkv" ]
         test <@ actual = expected @>
+        test <@ groups.["Alias"] |> Seq.toList = [ tree.GetPath "Alias/root.mkv" ] @>
+    }
+
+[<Fact>]
+let ``A link to a folder above the selected folder adds no movies`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/root.mkv")
+        tree.AddFile("Selected/Sub/A/film.mkv")
+        tree.AddFolderLink("Selected/Sub/A/up", "Selected")
+
+        let! groups =
+            (ContentFinder.FindContentForDirAsync (tree.GetPath "Selected/Sub/A") ContentType.Movie).WaitAsync(scanTimeout)
+        let actual = groups.Values |> Seq.concat |> Seq.toList
+        test <@ actual = [ tree.GetPath "Selected/Sub/A/film.mkv" ] @>
     }
 
 [<Fact>]
