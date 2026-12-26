@@ -24,21 +24,27 @@ namespace ProjectV.DataPipeline
 
 
         public InputtersFlow(IEnumerable<Func<string, IEnumerable<string>>> inputters)
-            : base(DataflowOptions.Default)
+            : base(PipelineOptions.Default)
         {
             inputters.ThrowIfNull(nameof(inputters));
 
             _filteringSet = new ConcurrentDictionary<string, byte>();
 
             _inputBroadcaster = new DataBroadcaster<string>(
-                input => input, DataflowOptions.Default
+                input => input, PipelineOptions.Default
             );
 
             _resultTransformer = new TransformBlock<string, string>(
                 inputtersData => inputtersData
-            ).ToDataflow(DataflowOptions.Default);
+            ).ToDataflow(PipelineOptions.Default);
 
             InitFlow(inputters);
+        }
+
+        public override void Fault(Exception exception)
+        {
+            base.Fault(exception);
+            this.DiscardWaitingItems();
         }
 
         protected override void CleanUp(Exception dataflowException)
@@ -51,7 +57,7 @@ namespace ProjectV.DataPipeline
         private void InitFlow(IEnumerable<Func<string, IEnumerable<string>>> inputters)
         {
             var inputFlows = inputters.Select(inputter =>
-                DataflowUtils.FromDelegate(ReadTrimmedTitles(inputter), DataflowOptions.Default)
+                DataflowUtils.FromDelegate(ReadTrimmedTitles(inputter), PipelineOptions.Default)
             );
             var hasInputters = false;
             foreach (Dataflow<string, string> inputFlow in inputFlows)

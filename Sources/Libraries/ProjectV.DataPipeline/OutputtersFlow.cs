@@ -21,7 +21,7 @@ namespace ProjectV.DataPipeline
 
 
         public OutputtersFlow(IEnumerable<Action<RatingDataContainer>> outputters)
-            : base(DataflowOptions.Default)
+            : base(PipelineOptions.Default)
         {
             outputters.ThrowIfNull(nameof(outputters));
 
@@ -31,7 +31,7 @@ namespace ProjectV.DataPipeline
             {
                 _resultList.Add(appraisersData);
                 return appraisersData;
-            }, DataflowOptions.Default);
+            }, PipelineOptions.Default);
 
             InitFlow(outputters);
         }
@@ -41,10 +41,16 @@ namespace ProjectV.DataPipeline
             _resultList.Clear();
         }
 
+        public override void Fault(Exception exception)
+        {
+            base.Fault(exception);
+            this.DiscardWaitingItems();
+        }
+
         private void InitFlow(IEnumerable<Action<RatingDataContainer>> outputters)
         {
             var outputterFlows = outputters.Select(outputters =>
-                DataflowUtils.FromDelegate(outputters, DataflowOptions.Default)
+                DataflowUtils.FromDelegate(outputters, PipelineOptions.Default)
             );
             foreach (Dataflow<RatingDataContainer> outputterFlow in outputterFlows)
             {
