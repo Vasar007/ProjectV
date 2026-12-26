@@ -17,6 +17,7 @@ namespace ProjectV.CommunicationWebService.Tests.TestCases
             yield return ["ProjectVServiceOptions:RestApi", "ConfigurationServiceApiUrl", ""];
             yield return ["ProjectVServiceOptions:RestApi", "ProcessingServiceApiUrl", " "];
             yield return ["UserServiceOptions", "SystemUserName", ""];
+            yield return ["UserServiceOptions", "SystemUserPassword", ""];
             yield return ["JwtOptions", "SecretKey", "not base64"];
         }
 

@@ -37,6 +37,21 @@ namespace ProjectV.CommunicationWebService.Tests
             start.Should().NotThrow();
         }
 
+        [Fact]
+        public void Start_SystemUserDisabled_AllowsEmptyCredentials()
+        {
+            // Arrange.
+            using var factory = CreateFactory();
+            factory.Settings["UserServiceOptions:ShouldCreateSystemUser"] = "false";
+            factory.Settings["UserServiceOptions:CanUseSystemUserToAuthenticate"] = "false";
+            factory.Settings["UserServiceOptions:SystemUserName"] = "";
+            factory.Settings["UserServiceOptions:SystemUserPassword"] = "";
+            var start = () => factory.CreateClient();
+
+            // Act & Assert.
+            start.Should().NotThrow();
+        }
+
         #region Helper Methods
 
         private static TestWebApplicationFactory<Startup> CreateFactory()

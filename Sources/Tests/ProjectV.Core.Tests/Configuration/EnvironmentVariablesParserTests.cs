@@ -42,6 +42,7 @@ namespace ProjectV.Core.Tests.Configuration
         [InlineData("text without a separator;SyntheticProcessOption=43")]
         [InlineData("=text without a key;SyntheticProcessOption=43")]
         [InlineData("SyntheticProcessOption=43;SyntheticProcessOption=44")]
+        [InlineData("SyntheticProcessOption=;SyntheticProcessOption=43;SyntheticProcessOption=44")]
         public void GetValueOrDefault_BadEntryInTheVariable_KeepsTheOtherValuesOnUnix(string variable)
         {
             // Arrange.
@@ -62,10 +63,12 @@ namespace ProjectV.Core.Tests.Configuration
             const string repeatedKey = "RepeatedSyntheticOption";
             const string secret = "synthetic-secret";
             using var log = new LogCaptureScope();
-            using var parser = new ProcessParserScope($"{emptyKey}=;{repeatedKey}={secret};{repeatedKey}={secret};{secret}");
+            using var parser = new ProcessParserScope(
+                $"{emptyKey}=;{repeatedKey}={secret};{repeatedKey}={secret};{secret};={secret}"
+            );
 
             // Act.
-            parser.GetValueOrDefault(emptyKey, -1);
+            parser.GetValueOrDefault("UnrelatedSyntheticOption", -1);
 
             // Assert.
             using var scope = new AssertionScope();
@@ -73,6 +76,11 @@ namespace ProjectV.Core.Tests.Configuration
             messages.Contains(emptyKey).Should().Be(!OperatingSystem.IsWindows());
             messages.Contains(repeatedKey).Should().Be(!OperatingSystem.IsWindows());
             messages.Should().NotContain(secret);
+            if (!OperatingSystem.IsWindows())
+            {
+                log.Messages.Should().Contain("Ignored entry 4 of the 'ProjectV' variable: it has no key.");
+                log.Messages.Should().Contain("Ignored entry 5 of the 'ProjectV' variable: it has no key.");
+            }
         }
     }
 }
