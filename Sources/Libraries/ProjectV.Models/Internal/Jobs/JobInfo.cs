@@ -53,8 +53,7 @@ namespace ProjectV.Models.Internal.Jobs
                 .AppendLine($"Id: {Id.ToString()}")
                 .AppendLine($"Name: {Name}")
                 .AppendLine($"State: {State.ToString()}")
-                .AppendLine($"Result: {Result.ToString()}")
-                .AppendLine($"Config: '{Config.ToString()}'");
+                .AppendLine($"Result: {Result.ToString()}");
 
             return sb.ToString();
         }
