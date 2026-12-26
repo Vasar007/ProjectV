@@ -115,8 +115,21 @@ namespace ProjectV.Building.Service
         /// <summary>
         /// Provides thread-safe service to interact with Google Drive.
         /// </summary>
-        protected static readonly Lazy<DriveService> _lazyDriveService = new(() => CreateDriveService());
+        protected static readonly Lazy<DriveService> _lazyDriveService = new(
+            GetOrCreateDriveService,
+            LazyThreadSafetyMode.PublicationOnly // The other modes also cache an exception.
+        );
         protected static DriveService DriveService => _lazyDriveService.Value;
+
+        /// <summary>
+        /// Allows only one sign-in at a time.
+        /// </summary>
+        private static readonly object _driveServiceLock = new();
+
+        /// <summary>
+        /// Drive service of the first successful sign-in.
+        /// </summary>
+        private static DriveService? _driveService;
 
         /// <summary>
         /// Attribute value for simple file reader.
@@ -170,6 +183,14 @@ namespace ProjectV.Building.Service
             };
         }
 
+        private static DriveService GetOrCreateDriveService()
+        {
+            lock (_driveServiceLock)
+            {
+                return _driveService ??= CreateDriveService();
+            }
+        }
+
         /// <summary>
         /// Creates Google Drive Service instance with default parameters.
         /// </summary>
@@ -181,12 +202,21 @@ namespace ProjectV.Building.Service
         {
             _logger.Info("Creating Google Drive service.");
 
-            UserCredential credential;
-            using (var stream = new FileStream("credentials.json", FileMode.Open, FileAccess.Read))
+            // A file dialog can change the current folder of the process.
+            const string credentialsFilename = "credentials.json";
+            string folder = Directory.GetCurrentDirectory();
+            if (!File.Exists(Path.Combine(folder, credentialsFilename)))
             {
-                // The file token.json stores the user's access and refresh tokens, and is created
+                folder = AppContext.BaseDirectory;
+            }
+
+            UserCredential credential;
+            string credentialsPath = Path.Combine(folder, credentialsFilename);
+            using (var stream = new FileStream(credentialsPath, FileMode.Open, FileAccess.Read))
+            {
+                // The folder token.json stores the user's access and refresh tokens, and is created
                 // automatically when the authorization flow completes for the first time.
-                const string credPath = "token.json";
+                string credPath = Path.Combine(folder, "token.json");
                 credential = GoogleWebAuthorizationBroker.AuthorizeAsync(
                     GoogleClientSecrets.FromStream(stream).Secrets,
                     IO.GoogleDriveWorker.Scopes,
