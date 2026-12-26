@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Acolyte.Assertions;
 using ProjectV.Configuration;
 using ProjectV.DataAccessLayer.Services.Jobs;
@@ -9,6 +10,7 @@ using ProjectV.Executors;
 using ProjectV.IO.Input.WebService;
 using ProjectV.IO.Output.WebService;
 using ProjectV.Logging;
+using ProjectV.Models.Configuration;
 using ProjectV.Models.Internal;
 using ProjectV.Models.Internal.Jobs;
 using ProjectV.Models.WebServices.Responses;
@@ -42,15 +44,21 @@ namespace ProjectV.ProcessingWebService.v1.Domain
             var inputTransmitter = new InputTransmitter(jobData.ThingNames);
             var outputTransmitter = new OutputTransmitter();
 
-            SimpleExecutor simpleExecutor = await CreateExecutorAsync(jobData);
+            var jobInfo = JobInfo.Create(
+                name: "Simple Async Job",
+                config: GetConfigWithoutKeys(jobData.ConfigurationXml)
+            );
+            await _jobInfoService.AddAsync(jobInfo);
+            AddMissingApiKeys(jobData.ConfigurationXml);
 
+            var simpleExecutor = new SimpleExecutor(jobInfo, executionsNumber: 1, delayTime: TimeSpan.Zero);
             IReadOnlyList<ServiceStatus> resultStatuses = await simpleExecutor.ExecuteAsync(
                 jobData, inputTransmitter, outputTransmitter
             );
 
             ServiceStatus status = resultStatuses.Single();
 
-            await LogResult(simpleExecutor);
+            _logger.Info($"Final job info: {jobInfo.ToLogString()}");
 
             IReadOnlyList<IReadOnlyList<RatingDataContainer>> results =
                 outputTransmitter.GetResults();
@@ -73,35 +81,45 @@ namespace ProjectV.ProcessingWebService.v1.Domain
 
         #endregion
 
-        private async Task<SimpleExecutor> CreateExecutorAsync(StartJobDataResponce requestData)
+        private static void AddMissingApiKeys(ConfigurationXml configuration)
         {
-            // TODO: refactor this code.
-            var jobInfo = JobInfo.Create(
-                name: "Simple Async Job",
-                config: XmlConfigCreator.TransformConfigToXDocument(
-                            requestData.ConfigurationXml
-                        ).ToString()
-            );
+            IReadOnlyList<XElement> localCrawlers = ConfigContract.AvailableServices
+                .Select(ConfigModule.GetConfigForCrawler)
+                .ToList();
 
-            await _jobInfoService.AddAsync(jobInfo);
+            foreach (XElement crawler in configuration.ShellConfig.CrawlersManager.Crawlers)
+            {
+                IEnumerable<XAttribute> localKeys = localCrawlers
+                    .Where(localCrawler => localCrawler.Name == crawler.Name)
+                    .Attributes()
+                    .Where(IsApiKey);
 
-            return new SimpleExecutor(
-                jobInfo: jobInfo,
-                executionsNumber: 1,
-                delayTime: TimeSpan.Zero
-            );
+                foreach (XAttribute localKey in localKeys)
+                {
+                    // An older configuration service still sends the key.
+                    if (string.IsNullOrWhiteSpace(crawler.Attribute(localKey.Name)?.Value))
+                    {
+                        crawler.SetAttributeValue(localKey.Name, localKey.Value);
+                    }
+                }
+            }
         }
 
-        private async Task LogResult(IExecutor executor)
+        private static bool IsApiKey(XAttribute attribute)
         {
-            JobInfo? jobInfo = await _jobInfoService.FindByIdAsync(executor.Id);
-            if (jobInfo is null)
-            {
-                _logger.Info($"No job info found for executor '{executor.Id.ToString()}'.");
-                return;
-            }
+            return attribute.Name.LocalName.EndsWith("ApiKey", StringComparison.Ordinal);
+        }
 
-            _logger.Info($"Final job info: {jobInfo.ToLogString()}");
+        private static string GetConfigWithoutKeys(ConfigurationXml configuration)
+        {
+            XDocument document = XmlConfigCreator.TransformConfigToXDocument(configuration);
+            document
+                .Descendants()
+                .Attributes()
+                .Where(IsApiKey)
+                .Remove();
+
+            return document.ToString();
         }
 
         private IReadOnlyDictionary<string, IOptionalData> CreateOptionalData()
