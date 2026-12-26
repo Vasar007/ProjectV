@@ -177,6 +177,25 @@ namespace ProjectV.SteamService.Tests
         }
 
         [Fact]
+        public async Task GetResponse_BlankNameBesideAValidGame_StillFindsTheGame()
+        {
+            // Arrange.
+            var page = Page("""
+                {"response":{"apps":[{"appid":30,"name":"   "},{"appid":730,"name":"Synthetic Game Alpha"}],
+                 "have_more_results":false}}
+                """);
+            using var provider = new SteamCrawlerFixture([page]);
+
+            // Act.
+            var game = await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+
+            // Assert.
+            game.ThingId.Should().Be(730);
+            provider.Storage.FindAppIdByName(Target).Should().Be(730);
+            provider.Server.StatusCodes.Should().Equal(200);
+        }
+
+        [Fact]
         public async Task GetResponse_RefreshWithOnlyBlankNames_KeepsTheLastUsableCatalog()
         {
             // Arrange.
