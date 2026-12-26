@@ -82,6 +82,21 @@ let ``Linked folder outside of the selected folder keeps its files`` () =
     }
 
 [<Fact>]
+let ``Links to a folder and to its child find the same movie only once`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("External/Movies/Classics/film.mkv")
+        tree.AddFolderLink("Selected/A/all", "External/Movies")
+        tree.AddFolderLink("Selected/A/classics", "External/Movies/Classics")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let throughParent = tree.GetPath "Selected/A/all/Classics/film.mkv"
+        let throughChild = tree.GetPath "Selected/A/classics/film.mkv"
+        test <@ actual = [ throughParent ] || actual = [ throughChild ] @>
+    }
+
+[<Fact>]
 let ``File that a link reaches again is found once at its real path`` () =
     task {
         use tree = new ContentTree()
