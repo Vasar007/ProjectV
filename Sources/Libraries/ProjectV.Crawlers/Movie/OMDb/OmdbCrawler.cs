@@ -30,6 +30,11 @@ namespace ProjectV.Crawlers.Movie.Omdb
         /// </summary>
         private readonly HashSet<BasicInfo> _searchResults;
 
+        /// <summary>
+        /// Synchronization object for lock statement.
+        /// </summary>
+        private readonly object _syncRoot = new();
+
         #region ITagable Implementation
 
         /// <inheritdoc />
@@ -85,7 +90,13 @@ namespace ProjectV.Crawlers.Movie.Omdb
                 GlobalMessageHandler.OutputMessage($"Got {response.Title} from \"{Tag}\".");
             }
 
-            if (_searchResults.Add(response))
+            bool isNew;
+            lock (_syncRoot)
+            {
+                isNew = _searchResults.Add(response);
+            }
+
+            if (isNew)
             {
                 yield return response;
             }
