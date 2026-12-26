@@ -76,3 +76,26 @@ let ``Directory sequence is null for "FindContentAsync" call`` () =
     }
 
     raises<ArgumentNullException> <@ ContentFinder.FindContentAsync args @>
+
+[<Fact>]
+let ``File in a drive root has the root as its group name`` () =
+    task {
+        let root = Path.GetPathRoot(AppContext.BaseDirectory)
+        let rootFile = Path.Combine(root, "film.mkv")
+        let folderFile = Path.Combine(root, "Movies", "clip.mkv")
+        let files = Seq.ofList [ rootFile; folderFile ]
+
+        let (args: ContentFinderArguments) = {
+            DirectorySeq = Seq.singleton root
+            FileSeqGen = FileSeqGenerator.Sync(fun _ _ -> files)
+            ContentType = ContentType.Movie
+            DirectoryExceptionHandler = None
+            Paging = None
+        }
+
+        let! groups = ContentFinder.FindContentAsync args
+
+        let actual = groups |> Seq.map (fun group -> (group.Key, List.ofSeq group.Value)) |> Seq.toList
+        let expected = [ (root, [ rootFile ]); ("Movies", [ folderFile ]) ]
+        test <@ actual = expected @>
+    }

@@ -20,19 +20,20 @@ let private defaultDirectoryExceptionHandler (_: exn) (_: string) =
 let private getFolderSeq directoryName =
     Directory.EnumerateDirectories directoryName
 
-let private getFileSeqAsync directoryName (args: ContentModels.ScannerArguments) =
+let private getFileSeqAsync selectedDirectory selectedTarget directoryName (args: ContentModels.ScannerArguments) =
     async {
+        // Each subfolder of the selected folder has its own scan.
+        let directories =
+            if directoryName = selectedDirectory then
+                [ directoryName ]
+            else
+                DirectoryTree.getDirectories args.DirectoryExceptionHandler selectedTarget directoryName
+
         return seq {
             for fileNamePattern in args.FileNamePatterns do
-                let fileNames =
-                    try
-                        Directory.EnumerateFiles(directoryName, fileNamePattern,
-                                                 SearchOption.AllDirectories)
-                    with ex ->
-                        args.DirectoryExceptionHandler ex directoryName
-                        Seq.empty
-
-                yield! fileNames
+                for directory in directories do
+                    yield! DirectoryTree.readOrSkip args.DirectoryExceptionHandler directory (fun name ->
+                        Directory.EnumerateFiles(name, fileNamePattern))
         } |> EnumerableExtensions.ToReadOnlyList :> seq<string> // Execute enumeration of files.
     } |> Async.StartAsTask
 
@@ -74,10 +75,23 @@ let FindContentForDirWithAsync directoryName fileSeqGen contentType pagingInfo =
 
     FindContentAsync args
 
+let private findContentForDirAsync (directoryName: string) contentType pagingInfo =
+    directoryName.ThrowIfNull((nameof directoryName)) |> ignore
+
+    let folders = getFolderSeq directoryName
+    let selectedTarget = DirectoryTree.tryGetSelectedTarget directoryName
+    let (args: ContentModels.ContentFinderArguments) = {
+        DirectorySeq = Seq.append (Seq.singleton directoryName) folders
+        FileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync directoryName selectedTarget)
+        ContentType = contentType
+        DirectoryExceptionHandler = None
+        Paging = pagingInfo
+    }
+
+    FindContentAsync args
+
 let FindContentForDirAsync directoryName contentType =
-    let fileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync)
-    FindContentForDirWithAsync directoryName fileSeqGen contentType None
+    findContentForDirAsync directoryName contentType None
 
 let FindContentForDirWithPagingAsync directoryName contentType pagingInfo =
-    let fileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync)
-    FindContentForDirWithAsync directoryName fileSeqGen contentType pagingInfo
+    findContentForDirAsync directoryName contentType pagingInfo
