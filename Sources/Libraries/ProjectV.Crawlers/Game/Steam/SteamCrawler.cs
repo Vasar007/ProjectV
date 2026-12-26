@@ -6,7 +6,6 @@ using ProjectV.Logging;
 using ProjectV.Models.Data;
 using ProjectV.SteamService;
 using ProjectV.SteamService.Models;
-using ProjectV.SteamService.Storages;
 
 namespace ProjectV.Crawlers.Game.Steam
 {
@@ -25,7 +24,7 @@ namespace ProjectV.Crawlers.Game.Steam
         /// Adapter class to make a calls to Steam API.
         /// </summary>
         private readonly ISteamApiClient _steamApiClient;
-        private readonly SteamAppsStorage _storage;
+        private readonly SteamCatalog _catalog;
 
         /// <summary>
         /// Uses <see cref="HashSet{T}" /> to avoid duplicated data which can produce errors in
@@ -59,14 +58,14 @@ namespace ProjectV.Crawlers.Game.Steam
         /// <paramref name="apiKey" /> presents empty strings or contains only whitespaces.
         /// </exception>
         public SteamCrawler(string apiKey)
-            : this(SteamApiClientFactory.CreateClient(apiKey), GlobalSteamAppsStorage.Instance)
+            : this(SteamApiClientFactory.CreateClient(apiKey), SteamCatalog.Global)
         {
         }
 
-        internal SteamCrawler(ISteamApiClient steamApiClient, SteamAppsStorage storage)
+        internal SteamCrawler(ISteamApiClient steamApiClient, SteamCatalog catalog)
         {
             _steamApiClient = steamApiClient.ThrowIfNull(nameof(steamApiClient));
-            _storage = storage.ThrowIfNull(nameof(storage));
+            _catalog = catalog.ThrowIfNull(nameof(catalog));
             _searchResults = new HashSet<BasicInfo>();
         }
 
@@ -75,13 +74,7 @@ namespace ProjectV.Crawlers.Game.Steam
         /// <inheritdoc />
         public async IAsyncEnumerable<BasicInfo> GetResponse(string entityName, bool outputResults)
         {
-            if (_storage.IsEmpty)
-            {
-                SteamBriefInfoContainer steamApps = await _steamApiClient.GetAppListAsync();
-                _storage.FillStorage(steamApps);
-            }
-
-            int? appId = _storage.TryGetAppIdByName(entityName);
+            int? appId = await _catalog.TryGetAppIdAsync(_steamApiClient, entityName);
 
             if (!appId.HasValue)
             {

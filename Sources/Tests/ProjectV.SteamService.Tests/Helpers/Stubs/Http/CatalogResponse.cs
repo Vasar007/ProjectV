@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Net;
+using System.Threading.Tasks;
 
 namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
 {
@@ -28,6 +29,7 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
         public bool Cancel { get; private init; }
         public HttpStatusCode Status { get; private init; } = HttpStatusCode.OK;
         public Uri? Location { get; private init; }
+        public Task Release { get; private init; } = Task.CompletedTask;
 
         private CatalogResponse()
         {
@@ -41,6 +43,11 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
         public static CatalogResponse FailureWithKey(HttpStatusCode status)
         {
             return new CatalogResponse { Status = status, Body = ApiKey };
+        }
+
+        public CatalogResponse HeldUntil(Task release)
+        {
+            return this with { Release = release };
         }
 
         public static CatalogResponse Redirect(string location)

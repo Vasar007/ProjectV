@@ -83,6 +83,168 @@ namespace ProjectV.SteamService.Tests
             );
         }
 
+        [Fact]
+        public async Task GetResponse_CatalogOlderThanOneDay_FindsAGameAddedLater()
+        {
+            // Arrange.
+            const string oldName = "Old Name";
+            var oldCatalog = Page(
+                "{\"response\":{\"apps\":[{\"appid\":730,\"name\":\"Old Name\"}],\"have_more_results\":false}}"
+            );
+            using var provider = new SteamCrawlerFixture([oldCatalog], nextResponses: [FinalPage]);
+            await provider.Crawler.GetResponse(oldName, outputResults: false).SingleAsync();
+
+            // Act.
+            provider.Time.Advance(TimeSpan.FromHours(23));
+            await provider.Crawler.GetResponse(oldName, outputResults: false).ToListAsync();
+            int requestsOnTheFirstDay = provider.Requests.Count;
+            provider.Time.Advance(TimeSpan.FromHours(2));
+            var game = await provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync();
+
+            // Assert.
+            requestsOnTheFirstDay.Should().Be(1);
+            game.ThingId.Should().Be(730);
+            provider.Requests.Should().ContainSingle();
+            provider.NextRequests.Should().ContainSingle();
+            provider.Storage.TryGetAppIdByName(oldName).Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetResponse_FailedRefresh_KeepsTheOldCatalogAndWaitsBeforeTheNextTry()
+        {
+            // Arrange.
+            using var provider = new SteamCrawlerFixture(
+                [FinalPage, FailureWithKey(HttpStatusCode.ServiceUnavailable), FinalPage]
+            );
+            await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+            provider.Time.Advance(TimeSpan.FromHours(25));
+
+            // Act.
+            await provider.Crawler.GetResponse(Target, outputResults: false).ToListAsync();
+            await provider.Crawler.GetResponse(Target, outputResults: false).ToListAsync();
+            int requestsAfterFailure = provider.Requests.Count;
+            provider.Time.Advance(TimeSpan.FromMinutes(11));
+            await provider.Crawler.GetResponse(Target, outputResults: false).ToListAsync();
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200, 200, 200, 200);
+            requestsAfterFailure.Should().Be(2);
+            provider.Requests.Should().HaveCount(3);
+            provider.Storage.FindAppIdByName(Target).Should().Be(730);
+        }
+
+        [Fact]
+        public async Task GetResponse_EmptyRefresh_KeepsTheOldCatalogAndWaitsBeforeTheNextTry()
+        {
+            // Arrange.
+            var emptyCatalog = Page("{\"response\":{\"apps\":[],\"have_more_results\":false}}");
+            using var provider = new SteamCrawlerFixture([FinalPage, emptyCatalog]);
+            await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+            provider.Time.Advance(TimeSpan.FromHours(25));
+
+            // Act.
+            await provider.Crawler.GetResponse(Target, outputResults: false).ToListAsync();
+            await provider.Crawler.GetResponse(Target, outputResults: false).ToListAsync();
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200, 200, 200);
+            provider.Requests.Should().HaveCount(2);
+            provider.Storage.FindAppIdByName(Target).Should().Be(730);
+        }
+
+        [Fact]
+        public async Task GetResponse_RefreshWithOnlyBlankNames_KeepsTheLastUsableCatalog()
+        {
+            // Arrange.
+            var blank = Page("""{"response":{"apps":[{"appid":30,"name":"   "}],"have_more_results":false}}""");
+            using var provider = new SteamCrawlerFixture([FinalPage], nextResponses: [blank]);
+            await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+            provider.Time.Advance(TimeSpan.FromHours(25));
+
+            // Act.
+            var search = provider.NextCrawler.GetResponse(Target, outputResults: false).ToListAsync().AsTask();
+            var error = await Record.ExceptionAsync(() => search);
+
+            // Assert.
+            provider.Storage.FindAppIdByName(Target).Should().Be(730);
+            error.Should().BeNull();
+            (await search).Should().ContainSingle().Which.ThingId.Should().Be(730);
+            provider.NextRequests.Should().ContainSingle();
+            provider.Server.StatusCodes.Should().Equal(200, 200);
+        }
+
+        [Fact]
+        public async Task GetResponse_SimultaneousJobs_LoadTheCatalogOnce()
+        {
+            // Arrange.
+            var release = new TaskCompletionSource();
+            using var provider = new SteamCrawlerFixture([FinalPage.HeldUntil(release.Task)], nextResponses: [FinalPage]);
+
+            // Act.
+            var first = provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+            var next = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+            release.SetResult();
+            var games = await Task.WhenAll(first, next).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            games.Select(game => game.ThingId).Should().Equal(730, 730);
+            provider.Requests.Should().ContainSingle();
+            provider.NextRequests.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetResponse_FailedFirstLoad_FailsBothWaitersAndLetsANewSearchRetry()
+        {
+            // Arrange.
+            var release = new TaskCompletionSource();
+            var failure = FailureWithKey(HttpStatusCode.ServiceUnavailable).HeldUntil(release.Task);
+            using var provider = new SteamCrawlerFixture([failure], nextResponses: [FinalPage]);
+
+            // Act.
+            var first = provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+            var next = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+            release.SetResult();
+
+            // Assert.
+            foreach (var lookup in new[] { first, next })
+            {
+                var fail = () => lookup.WaitAsync(ContractServer.Timeout);
+                var failureResult = await fail.Should().ThrowAsync<HttpRequestException>();
+                failureResult.Which.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            }
+            provider.NextRequests.Should().BeEmpty();
+            var game = await provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync();
+            game.ThingId.Should().Be(730);
+            provider.Requests.Should().ContainSingle();
+            provider.NextRequests.Should().ContainSingle();
+        }
+
+        [Fact]
+        public async Task GetResponse_StalledRefresh_StillReturnsTheCachedGame()
+        {
+            // Arrange.
+            var release = new TaskCompletionSource();
+            using var provider = new SteamCrawlerFixture([FinalPage], nextResponses: [FinalPage.HeldUntil(release.Task)]);
+            await provider.Crawler.GetResponse(Target, outputResults: false).SingleAsync();
+            provider.Time.Advance(TimeSpan.FromHours(25));
+
+            // Act.
+            try
+            {
+                var lookup = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+                var game = await lookup.WaitAsync(ContractServer.Timeout);
+
+                // Assert.
+                game.ThingId.Should().Be(730);
+                provider.NextRequests.Should().ContainSingle();
+                provider.Server.StatusCodes.Should().Equal(200, 200);
+            }
+            finally
+            {
+                release.TrySetResult();
+            }
+        }
+
         #endregion
 
         #region GetAppListAsync Tests
