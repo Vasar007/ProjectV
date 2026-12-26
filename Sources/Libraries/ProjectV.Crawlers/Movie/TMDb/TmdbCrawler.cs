@@ -23,6 +23,9 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         /// </summary>
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<TmdbCrawler>();
 
+        // The SDK has no cancellation token for image settings. Limit the wait for them once per job.
+        private static readonly TimeSpan _configurationTimeout = TimeSpan.FromSeconds(2);
+
         /// <summary>
         /// Adapter class to make a calls to TMDb API.
         /// </summary>
@@ -182,7 +185,7 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         private async Task<TmdbServiceConfigurationInfo> GetServiceConfiguration(
             bool outputResults)
         {
-            TmdbServiceConfigurationInfo config = await _tmdbClient.GetConfigAsync();
+            TmdbServiceConfigurationInfo config = await _tmdbClient.GetConfigAsync().WaitAsync(_configurationTimeout);
 
             if (outputResults)
             {

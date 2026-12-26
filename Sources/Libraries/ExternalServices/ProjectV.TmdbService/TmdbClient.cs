@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -121,31 +122,22 @@ namespace ProjectV.TmdbService
             _logger.Info($"Searching TMDb movie by query: \"{query}\" [page: {page.ToString()}, " +
                          $"includeAdult: {includeAdult.ToString()}, year: {year.ToString()}].");
 
-            try
+            SearchContainer<SearchMovie>? response = await _tmdbClient.SearchMovieAsync(
+                query: query,
+                page: page,
+                includeAdult: includeAdult,
+                year: year,
+                region: region,
+                primaryReleaseYear: primaryReleaseYear,
+                cancellationToken: cancellationToken
+            );
+
+            if (response is null)
             {
-                SearchContainer<SearchMovie>? response = await _tmdbClient.SearchMovieAsync(
-                    query: query,
-                    page: page,
-                    includeAdult: includeAdult,
-                    year: year,
-                    region: region,
-                    primaryReleaseYear: primaryReleaseYear,
-                    cancellationToken: cancellationToken
-                );
-
-                if (response is null)
-                {
-                    return null;
-                }
-
-                return _dataMapper.Transform(response);
+                throw new HttpRequestException("TMDb did not answer the movie search.");
             }
-            catch (Exception ex)
-            {
-                _logger.Warn(ex, $"Exception occurred during processing response for \"{query}\".");
 
-                return null;
-            }
+            return _dataMapper.Transform(response);
         }
 
         #region IDisposable Implementation
