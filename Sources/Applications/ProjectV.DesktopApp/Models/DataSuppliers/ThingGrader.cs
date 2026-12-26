@@ -76,7 +76,9 @@ namespace ProjectV.DesktopApp.Models.DataSuppliers
             {
                 OmdbMovieInfo _ => new OmdbImageSupplier(),
 
-                TmdbMovieInfo _ => new TmdbImageSupplier(TmdbServiceConfiguration.Configuration),
+                TmdbMovieInfo _ => new TmdbImageSupplier(
+                    TmdbServiceConfiguration.HasValue ? TmdbServiceConfiguration.Configuration : null
+                ),
 
                 SteamGameInfo _ => new SteamImageSupplier(),
 

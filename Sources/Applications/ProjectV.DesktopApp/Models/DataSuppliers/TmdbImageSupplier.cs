@@ -7,13 +7,12 @@ namespace ProjectV.DesktopApp.Models.DataSuppliers
 {
     internal sealed class TmdbImageSupplier : IImageSupplier
     {
-        private readonly TmdbServiceConfigurationInfo _serviceConfigurationInfo;
+        private readonly TmdbServiceConfigurationInfo? _serviceConfigurationInfo;
 
 
-        public TmdbImageSupplier(TmdbServiceConfigurationInfo serviceConfigurationInfo)
+        public TmdbImageSupplier(TmdbServiceConfigurationInfo? serviceConfigurationInfo)
         {
-            _serviceConfigurationInfo =
-                serviceConfigurationInfo.ThrowIfNull(nameof(serviceConfigurationInfo));
+            _serviceConfigurationInfo = serviceConfigurationInfo;
         }
 
         #region IImageSupplier Implementation
@@ -27,15 +26,13 @@ namespace ProjectV.DesktopApp.Models.DataSuppliers
                 throw new ArgumentException("Data handler has invalid type.", nameof(data));
             }
 
-            int sizeIndex = GetImageSizeIndex(imageSize,
-                                              _serviceConfigurationInfo.PosterSizes.Count);
+            if (_serviceConfigurationInfo?.PosterSizes is not { Count: > 0 } sizes)
+            {
+                return string.Empty;
+            }
 
-            string imageSizeValue = _serviceConfigurationInfo.PosterSizes[sizeIndex];
-
-
-            string result = _serviceConfigurationInfo.SecureBaseUrl + imageSizeValue +
-                            movieInfo.PosterPath;
-            return result;
+            int sizeIndex = GetImageSizeIndex(imageSize, sizes.Count);
+            return _serviceConfigurationInfo.SecureBaseUrl + sizes[sizeIndex] + movieInfo.PosterPath;
         }
 
         #endregion
