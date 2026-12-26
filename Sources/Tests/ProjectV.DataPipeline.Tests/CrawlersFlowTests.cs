@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using ProjectV.DataPipeline.Tests.Helpers;
 using ProjectV.Models.Data;
+using ProjectV.Tests.Searches;
 using Xunit;
 
 namespace ProjectV.DataPipeline.Tests
@@ -49,6 +50,21 @@ namespace ProjectV.DataPipeline.Tests
 
             // Assert.
             results.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task ProcessAsync_WithSeveralTitles_SearchesForOneTitleAtATime()
+        {
+            // Arrange.
+            var search = new OverlapCounter();
+            var flow = new CrawlersFlow([search.SearchAsync]);
+            using var output = new FlowOutput<BasicInfo>(flow.OutputBlock);
+
+            // Act.
+            await output.CollectAsync(flow.ProcessAsync([Title, "Dune", "Solaris", "Moon"]), Timeout);
+
+            // Assert.
+            search.MaxOpenSearches.Should().Be(1);
         }
     }
 }

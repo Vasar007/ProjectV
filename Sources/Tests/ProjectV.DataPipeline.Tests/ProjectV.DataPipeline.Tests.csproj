@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\NullArgumentCase.cs" Link="Shared\NullArgumentCase.cs" />
+    <Compile Include="..\Shared\Searches\OverlapCounter.cs" Link="Shared\Searches\OverlapCounter.cs" />
   </ItemGroup>
 
 </Project>

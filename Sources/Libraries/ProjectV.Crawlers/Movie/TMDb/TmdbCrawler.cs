@@ -86,6 +86,17 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         /// <inheritdoc />
         public async IAsyncEnumerable<BasicInfo> GetResponse(string entityName, bool outputResults)
         {
+            await foreach (BasicInfo movie in SearchAsync(entityName, outputResults))
+            {
+                if (TryAddResult(movie))
+                {
+                    yield return movie;
+                }
+            }
+        }
+
+        internal async IAsyncEnumerable<BasicInfo> SearchAsync(string entityName, bool outputResults)
+        {
             if (!TmdbServiceConfiguration.HasValue)
             {
                 Task configurationLoad;
@@ -120,18 +131,15 @@ namespace ProjectV.Crawlers.Movie.Tmdb
                 GlobalMessageHandler.OutputMessage($"Got {searchResult.Title} from \"{Tag}\".");
             }
 
-            bool isNew;
+            yield return searchResult;
+        }
+
+        internal bool TryAddResult(BasicInfo movie)
+        {
             lock (_syncRoot)
             {
-                isNew = _searchResults.Add(searchResult);
+                return _searchResults.Add(movie);
             }
-
-            if (isNew)
-            {
-                yield return searchResult;
-            }
-
-            yield break;
         }
 
         #endregion

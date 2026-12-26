@@ -184,5 +184,54 @@ namespace ProjectV.TmdbService.Tests
         }
 
         #endregion
+
+        #region CreateFlow Tests
+
+        [Fact]
+        public async Task CreateFlow_WhenTwoTitlesFindTheSameMovie_KeepsItsFirstPosition()
+        {
+            // Arrange.
+            var titles = SimultaneousSearch.CreateTitles(5);
+            var searches = new HeldSearches(titles);
+            using var configuration = new TmdbConfigurationScope();
+            var crawler = TmdbCrawlerFactory.Create(new StubTmdbClient(searches: searches));
+
+            // Act.
+            using var job = CrawlerJob.Start(crawler, titles);
+            await searches.WaitForStartsAsync(4);
+            searches.Release(titles[2], titles[0]);
+            // The fifth search starts only after the third has returned the first movie.
+            await searches.WaitForStartsAsync(1);
+            searches.ReleaseAll();
+            var found = await job.GetTitlesAsync();
+
+            // Assert.
+            found.Should().Equal(titles[0], titles[1], titles[3], titles[4]);
+        }
+
+        [Fact]
+        public async Task CreateFlow_WhenLaterSearchesFinishFirst_KeepsTheOrderOfTheTitles()
+        {
+            // Arrange.
+            var titles = SimultaneousSearch.CreateTitles(4);
+            var searches = new HeldSearches(titles);
+            using var configuration = new TmdbConfigurationScope();
+            var crawler = TmdbCrawlerFactory.Create(new StubTmdbClient(searches: searches));
+
+            // Act.
+            using var job = CrawlerJob.Start(crawler, titles);
+            await searches.WaitForStartsAsync(titles.Count);
+            foreach (string title in titles.Reverse())
+            {
+                searches.Release(title);
+            }
+
+            var found = await job.GetTitlesAsync();
+
+            // Assert.
+            found.Should().Equal(titles);
+        }
+
+        #endregion
     }
 }

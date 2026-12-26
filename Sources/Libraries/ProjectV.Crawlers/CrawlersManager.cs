@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Acolyte.Assertions;
+using ProjectV.Crawlers.Movie.Omdb;
+using ProjectV.Crawlers.Movie.Tmdb;
 using ProjectV.DataPipeline;
 using ProjectV.Logging;
 using ProjectV.Models.Data;
@@ -13,6 +15,11 @@ namespace ProjectV.Crawlers
     /// </summary>
     public sealed class CrawlersManager : IManager<ICrawler>, IDisposable
     {
+        /// <summary>
+        /// Limits the open searches of a crawler that supports parallel calls.
+        /// </summary>
+        private const int MaxParallelSearches = 4;
+
         /// <summary>
         /// Logger instance for current class.
         /// </summary>
@@ -90,18 +97,26 @@ namespace ProjectV.Crawlers
 
         public CrawlersFlow CreateFlow()
         {
-            var crawlersFunc = _crawlers.Select(crawler =>
-                new Func<string, IAsyncEnumerable<BasicInfo>>(
-                    entityName => TryGetResponse(crawler, entityName)
-                )
-            );
-
-            var crawlersFlow = new CrawlersFlow(crawlersFunc);
+            var crawlersFlow = new CrawlersFlow(_crawlers.Select(CreateSearch));
 
             _logger.Info("Constructed crawlers pipeline.");
             return crawlersFlow;
         }
 
+        private CrawlerSearch CreateSearch(ICrawler crawler)
+        {
+            // Only the two movie crawlers support concurrent calls. Keep all other crawlers serial.
+            return crawler switch
+            {
+                OmdbCrawler omdb => new CrawlerSearch(
+                    title => omdb.SearchAsync(title, _outputResults), MaxParallelSearches, omdb.TryAddResult
+                ),
+                TmdbCrawler tmdb => new CrawlerSearch(
+                    title => tmdb.SearchAsync(title, _outputResults), MaxParallelSearches, tmdb.TryAddResult
+                ),
+                _ => new CrawlerSearch(title => TryGetResponse(crawler, title)),
+            };
+        }
 
         /// <summary>
         /// Sends requests to crawler in collection and collect response(-s).

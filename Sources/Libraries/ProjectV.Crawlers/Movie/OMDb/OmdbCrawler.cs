@@ -73,6 +73,17 @@ namespace ProjectV.Crawlers.Movie.Omdb
         /// <inheritdoc />
         public async IAsyncEnumerable<BasicInfo> GetResponse(string entityName, bool outputResults)
         {
+            await foreach (BasicInfo movie in SearchAsync(entityName, outputResults))
+            {
+                if (TryAddResult(movie))
+                {
+                    yield return movie;
+                }
+            }
+        }
+
+        internal async IAsyncEnumerable<BasicInfo> SearchAsync(string entityName, bool outputResults)
+        {
             OmdbMovieInfo? response = await _omdbClient.TryGetItemByTitleAsync(entityName);
 
             if (response is null)
@@ -90,19 +101,15 @@ namespace ProjectV.Crawlers.Movie.Omdb
                 GlobalMessageHandler.OutputMessage($"Got {response.Title} from \"{Tag}\".");
             }
 
-            bool isNew;
+            yield return response;
+        }
+
+        internal bool TryAddResult(BasicInfo movie)
+        {
             lock (_syncRoot)
             {
-                isNew = _searchResults.Add(response);
+                return _searchResults.Add(movie);
             }
-
-            if (isNew)
-            {
-                yield return response;
-            }
-
-            yield break;
-
         }
 
         #endregion
