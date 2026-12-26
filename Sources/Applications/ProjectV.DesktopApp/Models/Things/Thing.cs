@@ -37,6 +37,12 @@ namespace ProjectV.DesktopApp.Models.Things
             set => SetProperty(ref _voteCount, value);
         }
 
+        public double RatingValue { get; init; }
+
+        public string VoteAverageLabel { get; }
+
+        public string VoteCountLabel { get; }
+
         private string _imageLink = default!; // Initializes throught property.
         public string ImageLink
         {
@@ -50,6 +56,11 @@ namespace ProjectV.DesktopApp.Models.Things
             InternalId = internalId.ThrowIfEmpty(nameof(internalId));
             UpdateData(data);
             ImageLink = imageLink;
+
+            // A Steam game has no votes. Its data keeps the initial price and the discount there.
+            bool hasVotes = data is not SteamGameInfo;
+            VoteAverageLabel = hasVotes ? "Average vote" : "Initial price";
+            VoteCountLabel = hasVotes ? "Vote count" : "Discount, %";
         }
 
         public void UpdateData(BasicInfo data)

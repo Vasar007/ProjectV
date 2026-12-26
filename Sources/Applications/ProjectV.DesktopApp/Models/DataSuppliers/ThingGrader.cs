@@ -40,6 +40,9 @@ namespace ProjectV.DesktopApp.Models.DataSuppliers
                     Guid.NewGuid(), r.DataHandler,
                     imageSupplier.GetImageLink(r.DataHandler, ImageSize.Large)
                 )
+                {
+                    RatingValue = r.RatingValue,
+                }
             ).ToList();
 
             _logger.Info($"Processing was over. Got {result.Count.ToString()} things.");

@@ -121,7 +121,7 @@ namespace ProjectV.DesktopApp.ViewModels
             );
             ReturnToStartViewCommand = new DelegateCommand<UserControl>(
                 ReturnToStartView, CanReturnToStartView
-            );
+            ).ObservesProperty(() => IsNotBusy);
             ForceReturnToStartViewCommand = new DelegateCommand<UserControl>(ReturnToStartView);
             GoToSettingsViewCommand = new DelegateCommand(GoToSettingsView);
             AddScenes(eventAggregator);
