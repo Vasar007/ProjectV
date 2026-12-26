@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using ProjectV.DataPipeline.Tests.Helpers;
+using ProjectV.Models.Data;
 using Xunit;
 
 namespace ProjectV.DataPipeline.Tests
@@ -34,6 +35,20 @@ namespace ProjectV.DataPipeline.Tests
             await Task.WhenAny(processing).WaitAsync(Timeout);
             processing.IsFaulted.Should().BeTrue();
             processing.Exception!.ToString().Should().Contain(Failure);
+        }
+
+        [Fact]
+        public async Task ProcessAsync_WithoutCrawlers_CompletesWithoutResults()
+        {
+            // Arrange.
+            var flow = new CrawlersFlow([]);
+            using var output = new FlowOutput<BasicInfo>(flow.OutputBlock);
+
+            // Act.
+            var results = await output.CollectAsync(flow.ProcessAsync([Title]), Timeout);
+
+            // Assert.
+            results.Should().BeEmpty();
         }
     }
 }

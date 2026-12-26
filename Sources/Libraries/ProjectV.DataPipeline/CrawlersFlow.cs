@@ -1,16 +1,21 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Threading.Tasks.Dataflow;
 using Acolyte.Assertions;
+using Acolyte.Exceptions;
 using Acolyte.Linq;
 using Gridsum.DataflowEx;
+using ProjectV.Logging;
 using ProjectV.Models.Data;
 
 namespace ProjectV.DataPipeline
 {
     public sealed class CrawlersFlow : Dataflow<string, BasicInfo>
     {
+        private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<CrawlersFlow>();
+
         private readonly Dataflow<string, string> _inputBroadcaster;
 
         private readonly Dataflow<BasicInfo, BasicInfo> _resultConsumer;
@@ -40,12 +45,14 @@ namespace ProjectV.DataPipeline
         {
             var crawlerFlows = crawlers.Select(crawler =>
                 new TransformManyBlock<string, BasicInfo>(
-                    async entity => await crawler(entity).AsEnumerableAsync().LogIfErrorOccured()
+                    entity => CollectResultsAsync(StartSearch(crawler, entity))
                 ).ToDataflow(DataflowOptions.Default)
             );
 
+            var hasCrawlers = false;
             foreach (Dataflow<string, BasicInfo> crawlerFlow in crawlerFlows)
             {
+                hasCrawlers = true;
                 _inputBroadcaster.LinkTo(crawlerFlow);
                 crawlerFlow.LinkTo(_resultConsumer);
                 // A failed peer closes the unbounded consumer before other crawlers return.
@@ -55,8 +62,42 @@ namespace ProjectV.DataPipeline
                 RegisterChild(crawlerFlow);
             }
 
+            if (!hasCrawlers)
+            {
+                _inputBroadcaster.LinkLeftToNull();
+                _resultConsumer.RegisterDependency(_inputBroadcaster);
+            }
+
             RegisterChild(_inputBroadcaster);
             RegisterChild(_resultConsumer);
+        }
+
+        // A dataflow block drops the item without an error if its delegate is canceled.
+        private static IAsyncEnumerable<BasicInfo> StartSearch(
+            Func<string, IAsyncEnumerable<BasicInfo>> crawler, string entity)
+        {
+            try
+            {
+                return crawler(entity);
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new TaskFaultedException("Crawler failed to start the search.", ex);
+            }
+        }
+
+        private static async Task<IEnumerable<BasicInfo>> CollectResultsAsync(IAsyncEnumerable<BasicInfo> results)
+        {
+            try
+            {
+                return await results.AsEnumerableAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Crawler failed to return the results.");
+
+                throw new TaskFaultedException("Crawler failed to return the results.", ex);
+            }
         }
     }
 }

@@ -53,14 +53,22 @@ namespace ProjectV.DataPipeline
             var inputFlows = inputters.Select(inputter =>
                 DataflowUtils.FromDelegate(inputter, DataflowOptions.Default)
             );
+            var hasInputters = false;
             foreach (Dataflow<string, string> inputFlow in inputFlows)
             {
+                hasInputters = true;
                 _inputBroadcaster.LinkTo(inputFlow);
                 inputFlow.LinkTo(_resultTransformer, FilterInputData);
                 inputFlow.LinkLeftToNull();
 
                 _resultTransformer.RegisterDependency(inputFlow);
                 RegisterChild(inputFlow);
+            }
+
+            if (!hasInputters)
+            {
+                _inputBroadcaster.LinkLeftToNull();
+                _resultTransformer.RegisterDependency(_inputBroadcaster);
             }
 
             RegisterChild(_inputBroadcaster);
