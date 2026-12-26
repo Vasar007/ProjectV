@@ -20,14 +20,14 @@ let private defaultDirectoryExceptionHandler (_: exn) (_: string) =
 let private getFolderSeq directoryName =
     Directory.EnumerateDirectories directoryName
 
-let private getFileSeqAsync selectedDirectory directoryName (args: ContentModels.ScannerArguments) =
+let private getFileSeqAsync selectedDirectory selectedTarget directoryName (args: ContentModels.ScannerArguments) =
     async {
         // Each subfolder of the selected folder has its own scan.
         let directories =
             if directoryName = selectedDirectory then
                 [ directoryName ]
             else
-                DirectoryTree.getDirectories args.DirectoryExceptionHandler directoryName
+                DirectoryTree.getDirectories args.DirectoryExceptionHandler selectedTarget directoryName
 
         return seq {
             for fileNamePattern in args.FileNamePatterns do
@@ -78,9 +78,11 @@ let FindContentForDirWithAsync directoryName fileSeqGen contentType pagingInfo =
 let private findContentForDirAsync (directoryName: string) contentType pagingInfo =
     directoryName.ThrowIfNull((nameof directoryName)) |> ignore
 
+    let folders = getFolderSeq directoryName
+    let selectedTarget = Directory.ResolveLinkTarget(directoryName, true) |> Option.ofObj
     let (args: ContentModels.ContentFinderArguments) = {
-        DirectorySeq = Seq.append (Seq.singleton directoryName) (getFolderSeq directoryName)
-        FileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync directoryName)
+        DirectorySeq = Seq.append (Seq.singleton directoryName) folders
+        FileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync directoryName selectedTarget)
         ContentType = contentType
         DirectoryExceptionHandler = None
         Paging = pagingInfo

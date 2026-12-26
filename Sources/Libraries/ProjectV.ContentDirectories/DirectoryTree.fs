@@ -36,8 +36,12 @@ let readOrSkip exceptionHandler (directoryName: string) (read: string -> seq<'En
 /// Finds the folder and all its subfolders, level by level. Linked folders follow the real ones.
 /// Each real folder occurs once, and a link to a parent folder adds nothing. So a link cycle ends.
 /// </summary>
-let getDirectories exceptionHandler (directoryName: string) =
-    let fullPath = Path.GetFullPath directoryName
+let getDirectories exceptionHandler (selectedTarget: FileSystemInfo option) (directoryName: string) =
+    // Compare children by their target paths, but return the paths under the selected folder.
+    let fullPath =
+        match selectedTarget with
+        | Some target -> Path.Join(target.FullName, Path.GetFileName directoryName)
+        | None -> Path.GetFullPath directoryName
     let visited = HashSet<string>(getParents fullPath, pathComparer)
     let folders = Queue<string * string>()
     let links = Queue<string * string>()

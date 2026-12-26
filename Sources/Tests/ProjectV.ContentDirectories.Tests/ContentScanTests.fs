@@ -132,3 +132,18 @@ let ``Hidden folder keeps its files`` () =
         let expected = getPaths tree [ "Selected/A/.hidden/film.mkv" ]
         test <@ actual = expected @>
     }
+
+[<Fact>]
+let ``A selected folder link and a cycle in its child return one movie`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/film.mkv")
+        tree.AddFolderLink("Selected/A/loop", "Selected/A")
+        tree.AddFolderLink("Alias", "Selected")
+
+        let! groups =
+            (ContentFinder.FindContentForDirAsync (tree.GetPath "Alias") ContentType.Movie).WaitAsync(scanTimeout)
+        let actual = groups.Values |> Seq.concat |> Seq.toList
+        let expected = getPaths tree [ "Alias/A/film.mkv" ]
+        test <@ actual = expected @>
+    }
