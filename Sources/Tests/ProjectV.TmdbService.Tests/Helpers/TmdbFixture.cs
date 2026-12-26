@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Net;
 using ProjectV.ContractTests;
 using WireMock.Matchers.Request;
 using WireMock.RequestBuilders;
@@ -30,6 +31,14 @@ namespace ProjectV.TmdbService.Tests.Helpers
         public static TmdbFixture ForSearch(string title, string fixture, int? page = null, int? year = null)
         {
             return new TmdbFixture(ContractServer.Start(Search(title, page, year), fixture));
+        }
+
+        public static TmdbFixture WithUnavailableSearch(string title)
+        {
+            var server = ContractServer.StartWithJson(Search(title), "{}", HttpStatusCode.ServiceUnavailable);
+            var fixture = new TmdbFixture(server);
+            fixture.Client.MaxRetryCount = 0;
+            return fixture;
         }
 
         public static TmdbFixture ForConfiguration()

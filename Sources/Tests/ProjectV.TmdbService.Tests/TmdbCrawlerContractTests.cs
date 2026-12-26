@@ -88,6 +88,26 @@ namespace ProjectV.TmdbService.Tests
         }
 
         [Fact]
+        public async Task GetResponse_StalledConfiguration_SearchesBothTitlesWithoutTheImages()
+        {
+            // Arrange.
+            using var configuration = new TmdbConfigurationScope();
+            var pending = new TaskCompletionSource<TmdbServiceConfigurationInfo>();
+            var client = new StubTmdbClient { FirstConfiguration = pending.Task };
+            using var crawler = TmdbCrawlerFactory.Create(client);
+
+            // Act.
+            var first = await crawler.GetResponse("First", false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+            var next = await crawler.GetResponse("Next", false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            first.Should().ContainSingle().Which.Title.Should().Be("First");
+            next.Should().ContainSingle().Which.Title.Should().Be("Next");
+            client.ConfigurationRequests.Should().Be(1);
+            TmdbServiceConfiguration.HasValue.Should().BeFalse();
+        }
+
+        [Fact]
         public async Task GetResponse_CanceledConfigurationRequest_PropagatesCancellation()
         {
             // Arrange.

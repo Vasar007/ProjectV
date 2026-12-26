@@ -1,9 +1,12 @@
 ﻿using System;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using ProjectV.ContractTests;
 using ProjectV.TmdbService.Tests.Helpers;
+using TMDbLib.Objects.Exceptions;
 using Xunit;
 
 namespace ProjectV.TmdbService.Tests
@@ -17,6 +20,37 @@ namespace ProjectV.TmdbService.Tests
         }
 
         #region TrySearchMovieAsync Tests
+
+        [Fact]
+        public async Task TrySearchMovieAsync_CanceledByCaller_PropagatesCancellation()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = TmdbFixture.ForSearch(title, "search-movie-success.json");
+            var token = new CancellationToken(canceled: true);
+
+            // Act.
+            var search = () => provider.Client.TrySearchMovieAsync(title, cancellationToken: token);
+
+            // Assert.
+            await search.Should().ThrowAsync<OperationCanceledException>();
+            provider.Server.StatusCodes.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task TrySearchMovieAsync_ServiceUnavailable_ReportsFailure()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = TmdbFixture.WithUnavailableSearch(title);
+
+            // Act.
+            var search = () => provider.Client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            await search.Should().ThrowAsync<TMDbServiceUnavailableException>();
+            provider.Server.StatusCodes.Should().Equal(503);
+        }
 
         [Fact]
         public async Task TrySearchMovieAsync_MapsTheRequestedPageAndMovie()
@@ -81,9 +115,10 @@ namespace ProjectV.TmdbService.Tests
             using var client = TmdbClientFactory.CreateClient(TmdbFixture.ApiKey, maxRetryCount: 0);
 
             // Act.
-            await client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
+            var search = () => client.TrySearchMovieAsync(title).WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            await search.Should().ThrowAsync<HttpRequestException>();
             provider.Server.Destinations.Should().NotBeEmpty();
             provider.Server.Destinations.Should().OnlyContain(
                 address => address.GetLeftPart(UriPartial.Path) == "https://api.themoviedb.org/3/search/movie"
