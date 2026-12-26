@@ -52,11 +52,18 @@ namespace ProjectV.DataPipeline
             var outputterFlows = outputters.Select(outputters =>
                 DataflowUtils.FromDelegate(outputters, PipelineOptions.Default)
             );
+            var hasOutputters = false;
             foreach (Dataflow<RatingDataContainer> outputterFlow in outputterFlows)
             {
+                hasOutputters = true;
                 _inputConsumer.LinkTo(outputterFlow);
 
                 RegisterChild(outputterFlow);
+            }
+
+            if (!hasOutputters)
+            {
+                _inputConsumer.LinkLeftToNull();
             }
 
             RegisterChild(_inputConsumer);

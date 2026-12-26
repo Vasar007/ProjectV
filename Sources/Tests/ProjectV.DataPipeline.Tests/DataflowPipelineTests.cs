@@ -74,6 +74,19 @@ namespace ProjectV.DataPipeline.Tests
         }
 
         [Fact]
+        public async Task Execute_WithoutDestinations_CollectsRatingsAndFinishes()
+        {
+            // Arrange.
+            var fixture = new PipelineFixture(First, Second, destinationCount: 0);
+
+            // Act.
+            await fixture.Pipeline.Execute(First.Title).WaitAsync(Timeout);
+
+            // Assert.
+            AssertRatings(fixture, fixture.Pipeline.OutputtersFlow.Results, nameof(OutputtersFlow.Results));
+        }
+
+        [Fact]
         public async Task Execute_CompletesWithoutPublishingARatingWhenTheCrawlerFindsNothing()
         {
             // Arrange.
