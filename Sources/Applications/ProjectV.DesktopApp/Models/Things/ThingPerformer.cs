@@ -165,12 +165,13 @@ namespace ProjectV.DesktopApp.Models.Things
             // Read file from Google Drive, retrieve all things and send them as list to service to
             // crawling and appraise.
             var serviceBuilder = new ServiceBuilderForXmlConfig();
-            var googleDriveReader = serviceBuilder.CreateInputter(
-                ConfigModule.GetConfigForInputter(ConfigNames.Inputters.GoogleDriveReaderSimpleName)
+            var inputterConfig = ConfigModule.GetConfigForInputter(
+                ConfigNames.Inputters.GoogleDriveReaderSimpleName
             );
 
+            // The first sign-in blocks its thread until the user completes the consent page.
             IReadOnlyList<string> thingNames = await Task
-                .Run(() => googleDriveReader.ReadThingNames(storageName).ToReadOnlyList())
+                .Run(() => serviceBuilder.CreateInputter(inputterConfig).ReadThingNames(storageName).ToReadOnlyList())
                 .ConfigureAwait(false);
 
             ThrowIfDataIsInvalid(thingNames);
