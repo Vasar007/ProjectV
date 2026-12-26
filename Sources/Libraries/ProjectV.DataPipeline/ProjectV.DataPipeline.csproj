@@ -22,4 +22,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Models\ProjectV.Models.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProjectV.Crawlers" />
+  </ItemGroup>
+
 </Project>

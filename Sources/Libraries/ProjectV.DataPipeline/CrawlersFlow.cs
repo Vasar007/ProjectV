@@ -26,6 +26,11 @@ namespace ProjectV.DataPipeline
 
 
         public CrawlersFlow(IEnumerable<Func<string, IAsyncEnumerable<BasicInfo>>> crawlers)
+            : this(crawlers.ThrowIfNull(nameof(crawlers)).Select(crawler => new CrawlerSearch(crawler)))
+        {
+        }
+
+        internal CrawlersFlow(IEnumerable<CrawlerSearch> crawlers)
             : base(PipelineOptions.Default)
         {
             crawlers.ThrowIfNull(nameof(crawlers));
@@ -47,18 +52,30 @@ namespace ProjectV.DataPipeline
             this.DiscardWaitingItems();
         }
 
-        private void InitFlow(IEnumerable<Func<string, IAsyncEnumerable<BasicInfo>>> crawlers)
+        private static IPropagatorBlock<string, BasicInfo> CreateSearchBlock(CrawlerSearch crawler)
         {
-            var crawlerFlows = crawlers.Select(crawler =>
-                new TransformManyBlock<string, BasicInfo>(
-                    entity => CollectResultsAsync(StartSearch(crawler, entity))
-                ).ToDataflow(PipelineOptions.Default)
+            var searches = new TransformManyBlock<string, BasicInfo>(
+                entity => CollectResultsAsync(StartSearch(crawler.Start, entity)),
+                new ExecutionDataflowBlockOptions { MaxDegreeOfParallelism = crawler.MaxParallelSearches }
             );
+            if (crawler.AcceptResult is null) return searches;
 
+            // The search block emits results in input order. If two titles find the same movie,
+            // keep the first title even when its reply arrives last.
+            var distinct = new TransformManyBlock<BasicInfo, BasicInfo>(
+                movie => crawler.AcceptResult(movie) ? new[] { movie } : Array.Empty<BasicInfo>()
+            );
+            searches.LinkTo(distinct, new DataflowLinkOptions { PropagateCompletion = true });
+            return DataflowBlock.Encapsulate(searches, distinct);
+        }
+
+        private void InitFlow(IEnumerable<CrawlerSearch> crawlers)
+        {
             var hasCrawlers = false;
-            foreach (Dataflow<string, BasicInfo> crawlerFlow in crawlerFlows)
+            foreach (CrawlerSearch crawler in crawlers)
             {
                 hasCrawlers = true;
+                var crawlerFlow = CreateSearchBlock(crawler).ToDataflow(PipelineOptions.Default);
                 _inputBroadcaster.LinkTo(crawlerFlow);
                 crawlerFlow.LinkTo(_resultConsumer);
                 // A failed peer closes the unbounded consumer before other crawlers return.

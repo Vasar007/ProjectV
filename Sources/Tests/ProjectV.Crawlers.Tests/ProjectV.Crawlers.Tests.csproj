@@ -4,4 +4,8 @@
     <ProjectReference Include="$(SolutionDir)Libraries\ProjectV.Crawlers\ProjectV.Crawlers.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Searches\OverlapCounter.cs" Link="Shared\Searches\OverlapCounter.cs" />
+  </ItemGroup>
+
 </Project>

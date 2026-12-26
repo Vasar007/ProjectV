@@ -119,6 +119,24 @@ namespace ProjectV.Crawlers.Tests
         }
 
         [Fact]
+        public async Task CreateFlow_CrawlerOfAnotherAuthor_SearchesForOneTitleAtATime()
+        {
+            // Arrange.
+            using var manager = CreateManager();
+            var crawler = new StubSequentialCrawler();
+            manager.Add(crawler);
+            var flow = manager.CreateFlow();
+            using var results = new CrawlerResults(flow.OutputBlock);
+
+            // Act.
+            await flow.ProcessAsync(new[] { MovieTitle, "Dune", "Solaris", "Moon" }).WaitAsync(Timeout);
+            await results.Completion.WaitAsync(Timeout);
+
+            // Assert.
+            crawler.MaxOpenSearches.Should().Be(1);
+        }
+
+        [Fact]
         public async Task CreateFlow_CrawlerThrowsBeforeEnumeration_ReportsTheOriginalException()
         {
             // Arrange.
