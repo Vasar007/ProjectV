@@ -26,6 +26,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         public List<string> Calls { get; } = new();
         public List<JsonElement> Polls { get; } = new();
         public List<JsonElement> Replies { get; } = new();
+        public Func<Task>? BeforeFirstReply { get; set; }
         public Action<JsonElement>? OnReply { get; init; }
         public JsonElement WebhookDeletion { get; private set; }
         public Uri? WebhookAddress { get; private set; }
@@ -86,6 +87,11 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
 
                 case "sendMessage":
                     Replies.Add(body);
+                    if (Replies.Count == 1 && BeforeFirstReply is not null)
+                    {
+                        await BeforeFirstReply().WaitAsync(cancellationToken);
+                    }
+
                     OnReply?.Invoke(body);
                     return Respond(new
                     {

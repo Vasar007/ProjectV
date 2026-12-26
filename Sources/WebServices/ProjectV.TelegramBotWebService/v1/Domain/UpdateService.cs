@@ -21,6 +21,7 @@ namespace ProjectV.TelegramBotWebService.v1.Domain
 
         private readonly ITelegramTextProcessor _textProcessor;
         private readonly IBotHandler<Message> _messageHandler;
+        private readonly RecentUpdates _recentUpdates = new();
 
 
         public UpdateService(
@@ -57,6 +58,12 @@ namespace ProjectV.TelegramBotWebService.v1.Domain
             if (update is null)
             {
                 _logger.Warn("Received empty update request.");
+                return;
+            }
+
+            if (!_recentUpdates.TryAdd(update.Id))
+            {
+                _logger.Warn($"Skipped the repeated update {update.Id}.");
                 return;
             }
 

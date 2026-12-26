@@ -32,6 +32,7 @@ using ProjectV.TelegramBotWebService.v1.Domain.Services.Hosted;
 using ProjectV.TelegramBotWebService.v1.Domain.Text;
 using ProjectV.TelegramBotWebService.v1.Domain.Users.Cache;
 using ProjectV.TelegramBotWebService.v1.Domain.Webhooks;
+using Telegram.Bot;
 using Telegram.Bot.Types;
 
 namespace ProjectV.TelegramBotWebService
@@ -98,7 +99,8 @@ namespace ProjectV.TelegramBotWebService
 
             services
                 .AddMvc(mvcOptions => mvcOptions.EnableEndpointRouting = false)
-                .AddNewtonsoftJson();
+                // The update types describe the Telegram format only through System.Text.Json attributes.
+                .AddJsonOptions(jsonOptions => JsonBotAPI.Configure(jsonOptions.JsonSerializerOptions));
 
             services.AddApiVersioningByNamespaceConvention();
 
@@ -149,7 +151,10 @@ namespace ProjectV.TelegramBotWebService
         {
             var options = app.ApplicationServices.GetRequiredService<IOptions<TelegramBotWebServiceOptions>>().Value;
             var controllerPath = new PathString("/api/v1/update");
-            var webhookPath = new PathString("/" + options.GetServiceApiUrl());
+            // Polling reads the updates itself, so no path can deliver them.
+            PathString? webhookPath = options.IsMode(TelegramBotWebServiceWorkingMode.PollingViaHostedService)
+                ? (PathString?) null
+                : new PathString("/" + options.GetServiceApiUrl());
             var useToken = options.Bot.Webhook.UseBotTokenInUrl;
             if (!useToken && webhookPath == controllerPath)
             {
@@ -162,7 +167,9 @@ namespace ProjectV.TelegramBotWebService
             var matchedWebhook = new object();
             app.Use((context, next) =>
             {
-                if (HttpMethods.IsPost(context.Request.Method) && context.Request.Path.Equals(webhookPath, comparison))
+                if (webhookPath is { } path &&
+                    HttpMethods.IsPost(context.Request.Method) &&
+                    context.Request.Path.Equals(path, comparison))
                 {
                     context.Items[matchedWebhook] = true;
                     context.Request.Path = controllerPath;
