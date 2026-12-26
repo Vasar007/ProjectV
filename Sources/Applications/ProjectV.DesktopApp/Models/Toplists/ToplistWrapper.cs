@@ -62,6 +62,11 @@ namespace ProjectV.DesktopApp.Models.Toplists
         {
             toplistFilename.ThrowIfNullOrEmpty(nameof(toplistFilename));
 
+            foreach (ToplistBlock block in _toplist.Blocks)
+            {
+                block.AddPendingItem();
+            }
+
             string toplistData = ToplistBase.Serialize(_toplist);
             File.WriteAllText(toplistFilename, toplistData);
         }

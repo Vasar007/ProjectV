@@ -14,7 +14,7 @@ namespace ProjectV.DesktopApp.Models.Toplists
             ToplistFormat toplistFormat)
         {
             toplistName.ThrowIfNullOrWhiteSpace(nameof(toplistName));
-            // Enum parameters are checked in implementation classes.
+            toplistFormat.ThrowIfUndefined(nameof(toplistFormat));
 
             _logger.Info($"Creating toplist [Name: {toplistName}, Type: {toplistType.ToString()} " +
                          $"Format: {toplistFormat.ToString()}].");
