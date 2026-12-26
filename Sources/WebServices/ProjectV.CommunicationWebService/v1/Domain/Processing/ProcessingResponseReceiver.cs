@@ -71,6 +71,8 @@ namespace ProjectV.CommunicationWebService.v1.Domain.Processing
                 using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl)
                     .WithoutAutomaticRetries()
                     .AsJson(jobData);
+                // A job has one attempt, so it can use the time that other requests share between retries.
+                request.SetTimeout(HcOptions.TimeoutOnRequest);
 
                 return await _client.SendAndReadAsync<ProcessingResponse>(
                         request, _logger, _continueOnCapturedContext, cancellationToken

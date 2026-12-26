@@ -24,6 +24,8 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         private const string ConfigurationUri = "https://configuration.test/configuration";
         private const string ProcessingUri = "https://processing.test/processing";
 
+        private static readonly TimeSpan JobDuration = TimeSpan.FromMilliseconds(600);
+
         public JobRequestTests()
         {
         }
@@ -109,6 +111,23 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         }
 
         [Fact]
+        public async Task StartJobAsync_JobLongerThanOneAttemptOfOtherRequests_ReturnsTheResult()
+        {
+            // Arrange.
+            Jobs.ReturnJobAfter(JobDuration, HttpStatusCode.OK, ServiceStatus.Ok);
+
+            // Act.
+            var result = await JobClient.StartJobAsync(CreateJob());
+
+            // Assert.
+            JobDuration.Should().BeGreaterThan(HttpOptions.HttpHandlerTimeout).And.BeLessThan(HttpOptions.TimeoutOnRequest);
+            using var scope = new AssertionScope();
+            AssertSingleSubmission([LoginUri, SubmissionUri]);
+            result.IsSuccess.Should().BeTrue();
+            (result.Ok?.Metadata.ResultStatus).Should().Be(ServiceStatus.Ok);
+        }
+
+        [Fact]
         public async Task StartJobAsync_Timeout_ReturnsAnErrorWithoutResubmitting()
         {
             // Arrange.
@@ -118,7 +137,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
             var result = await JobClient.StartJobAsync(CreateJob());
 
             // Assert.
-            HandlerTimeout.Should().Be(TimeSpan.FromMilliseconds(200));
+            HttpOptions.TimeoutOnRequest.Should().Be(TimeSpan.FromSeconds(2));
             Jobs.CancellationObserved.Should().BeTrue();
             using var scope = new AssertionScope();
             AssertSingleSubmission([LoginUri, SubmissionUri]);
@@ -182,6 +201,22 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
         }
 
         [Fact]
+        public async Task ProcessJobRequest_JobLongerThanOneAttemptOfOtherRequests_ReturnsTheResult()
+        {
+            // Arrange.
+            await SignInForJobAsync();
+            Jobs.ReturnJobAfter(JobDuration, HttpStatusCode.OK, ServiceStatus.Ok);
+
+            // Act.
+            using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
+
+            // Assert.
+            JobDuration.Should().BeGreaterThan(HttpOptions.HttpHandlerTimeout).And.BeLessThan(HttpOptions.TimeoutOnRequest);
+            Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
         public async Task ProcessJobRequest_Timeout_DoesNotResubmitToProcessing()
         {
             // Arrange.
@@ -192,7 +227,7 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Jobs
             using var response = await Client.PostAsJsonAsync(CommunicationApi.RequestsPath, CreateJob());
 
             // Assert.
-            HandlerTimeout.Should().Be(TimeSpan.FromMilliseconds(200));
+            HttpOptions.TimeoutOnRequest.Should().Be(TimeSpan.FromSeconds(2));
             Jobs.CancellationObserved.Should().BeTrue();
             Jobs.RequestUris.Should().Equal(ConfigurationUri, ProcessingUri);
             var error = await AssertBadRequestAsync(response);

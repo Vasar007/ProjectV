@@ -16,13 +16,13 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
     public abstract class JobScenarioBaseTest : ScenarioBaseTest
     {
         private const string ClientName = "job-tests";
-        private const string HttpOptions = "ProjectVServiceOptions:HttpClient:";
+        private const string Http = "ProjectVServiceOptions:HttpClient:";
         private const string Api = "ProjectVServiceOptions:RestApi:";
 
         private protected StubJobHandler Jobs => Factory.Services.GetRequiredService<StubJobHandler>();
         protected CommunicationServiceClient JobClient => Factory.Services.GetRequiredService<CommunicationServiceClient>();
-        protected TimeSpan HandlerTimeout =>
-            Factory.Services.GetRequiredService<IOptions<ProjectVServiceOptions>>().Value.HttpClient.HttpHandlerTimeout;
+        protected HttpClientOptions HttpOptions =>
+            Factory.Services.GetRequiredService<IOptions<ProjectVServiceOptions>>().Value.HttpClient;
 
         protected JobScenarioBaseTest()
         {
@@ -35,12 +35,13 @@ namespace ProjectV.CommunicationWebService.Tests.Scenarios.Infrastructure
                 Settings =
                 {
                     ["UserServiceOptions:AllowSignup"] = "true",
-                    [HttpOptions + "HttpClientDefaultName"] = ClientName,
-                    [HttpOptions + "ShouldDisposeHttpClient"] = "true",
-                    [HttpOptions + "RetryCountOnFailed"] = "3",
-                    [HttpOptions + "RetryTimeoutOnFailed"] = "00:00:00",
-                    [HttpOptions + "RetryTimeoutOnAuth"] = "00:00:00",
-                    [HttpOptions + "HttpHandlerTimeout"] = "00:00:00.200",
+                    [Http + "HttpClientDefaultName"] = ClientName,
+                    [Http + "ShouldDisposeHttpClient"] = "true",
+                    [Http + "RetryCountOnFailed"] = "3",
+                    [Http + "RetryTimeoutOnFailed"] = "00:00:00",
+                    [Http + "RetryTimeoutOnAuth"] = "00:00:00",
+                    [Http + "HttpHandlerTimeout"] = "00:00:00.200",
+                    [Http + "TimeoutOnRequest"] = "00:00:02",
                     [Api + "CommunicationServiceBaseAddress"] = "https://gateway.test",
                     [Api + "CommunicationServiceLoginApiUrl"] = StubJobHandler.LoginPath,
                     [Api + "CommunicationServiceRequestApiUrl"] = CommunicationApi.RequestsPath,

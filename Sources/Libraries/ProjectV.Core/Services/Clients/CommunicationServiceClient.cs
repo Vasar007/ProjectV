@@ -164,6 +164,8 @@ namespace ProjectV.Core.Services.Clients
                 using var request = new HttpRequestMessage(HttpMethod.Post, RequestApiUrl)
                     .WithoutAutomaticRetries()
                     .AsJson(jobParams);
+                // A job has one attempt, so it can use the time that other requests share between retries.
+                request.SetTimeout(HcOptions.TimeoutOnRequest);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access.Token);
 
                 using var response = await _client.SendAsync(request, cancellationToken)
