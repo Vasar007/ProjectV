@@ -27,7 +27,7 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
             _cancellation.CancelAfter(timeout);
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken
         )
@@ -39,6 +39,7 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
             }
 
             var reply = _responses[Requests.Count - 1];
+            await reply.Release.WaitAsync(cancellationToken);
             if (reply.Cancel)
             {
                 _cancellation.Cancel();
@@ -61,7 +62,7 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs.Http
                 response.ReasonPhrase = reply.Body;
                 response.Content = new StringContent(reply.Body!);
             }
-            return Task.FromResult(response);
+            return response;
         }
 
         protected override void Dispose(bool disposing)
