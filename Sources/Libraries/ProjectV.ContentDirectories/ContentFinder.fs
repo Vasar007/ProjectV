@@ -2,7 +2,6 @@
 
 open System.IO
 open Acolyte.Assertions
-open Acolyte.Linq
 open ProjectV.ContentDirectories
 
 
@@ -23,18 +22,8 @@ let private getFolderSeq directoryName =
 let private getFileSeqAsync selectedDirectory selectedTarget directoryName (args: ContentModels.ScannerArguments) =
     async {
         // Each subfolder of the selected folder has its own scan.
-        let directories =
-            if directoryName = selectedDirectory then
-                [ directoryName ]
-            else
-                DirectoryTree.getDirectories args.DirectoryExceptionHandler selectedTarget directoryName
-
-        return seq {
-            for fileNamePattern in args.FileNamePatterns do
-                for directory in directories do
-                    yield! DirectoryTree.readOrSkip args.DirectoryExceptionHandler directory (fun name ->
-                        Directory.EnumerateFiles(name, fileNamePattern))
-        } |> EnumerableExtensions.ToReadOnlyList :> seq<string> // Execute enumeration of files.
+        let includeSubfolders = directoryName <> selectedDirectory
+        return DirectoryTree.findFiles args selectedTarget includeSubfolders directoryName
     } |> Async.StartAsTask
 
 let FindContentAsync (args: ContentModels.ContentFinderArguments) =

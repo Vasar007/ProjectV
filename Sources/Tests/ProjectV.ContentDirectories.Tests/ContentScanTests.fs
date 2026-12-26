@@ -1,6 +1,7 @@
 module ProjectV.ContentDirectories.Tests.ContentScanTests
 
 open System
+open System.IO
 open Xunit
 open Swensen.Unquote
 open ProjectV.ContentDirectories
@@ -45,6 +46,20 @@ let ``Scan finds the files when two folders link to each other`` () =
         let! actual = findFilesAsync tree ContentType.Movie
 
         let expected = getPaths tree [ "Selected/A/film.mkv" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Link back to the selected folder does not repeat files from the other folders`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/extras/first.mkv")
+        tree.AddFile("Selected/B/second.mkv")
+        tree.AddFolderLink("Selected/A/extras/back", "Selected")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected = getPaths tree [ "Selected/A/extras/first.mkv"; "Selected/B/second.mkv" ]
         test <@ actual = expected @>
     }
 
@@ -115,6 +130,58 @@ let ``File directly in the selected folder is found with the files of its subfol
                 "Selected/film.mkv"
                 "Selected/A/clip.mkv"
                 "Selected/A/B/series.mkv"
+            ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Page holds the files of the first extension before the files of the next one`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/a.mkv")
+        tree.AddFile("Selected/A/b.mp4")
+        tree.AddFile("Selected/A/sub/c.mkv")
+        let paging = Some { Offset = 0; Count = 2 }
+
+        let! groups =
+            ContentFinder.FindContentForDirWithPagingAsync tree.SelectedPath ContentType.Movie paging
+
+        let actual = groups.Values |> Seq.concat |> Seq.toList
+        let expected = [ tree.GetPath "Selected/A/a.mkv"; tree.GetPath "Selected/A/sub/c.mkv" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``An offset page crosses the boundary between two extensions`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/a.mkv")
+        tree.AddFile("Selected/A/b.mp4")
+        tree.AddFile("Selected/A/sub/c.mkv")
+        let paging = Some { Offset = 1; Count = 2 }
+
+        let! groups =
+            ContentFinder.FindContentForDirWithPagingAsync tree.SelectedPath ContentType.Movie paging
+
+        let actual = groups.Values |> Seq.concat |> Seq.toList
+        let expected = [ tree.GetPath "Selected/A/sub/c.mkv"; tree.GetPath "Selected/A/b.mp4" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Letter case of an extension follows the rules of the file system`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/film.MKV")
+        tree.AddFile("Selected/A/clip.mkv")
+        let ignoresCase = File.Exists(tree.GetPath "Selected/A/film.mkv")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected =
+            getPaths tree [
+                "Selected/A/clip.mkv"
+                if ignoresCase then "Selected/A/film.MKV"
             ]
         test <@ actual = expected @>
     }
