@@ -82,7 +82,7 @@
         </materialDesign:DialogHost.DialogContent>
 
         <Border BorderThickness="1"
-                BorderBrush="{DynamicResource ResourceKey=PrimaryHueMidBrush}"
+                BorderBrush="{DynamicResource ResourceKey=MaterialDesign.Brush.Primary}"
                 ClipToBounds="True"
                 HorizontalAlignment="Stretch">
             <Grid>

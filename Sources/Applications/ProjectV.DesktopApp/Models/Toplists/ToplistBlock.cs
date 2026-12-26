@@ -8,6 +8,8 @@ namespace ProjectV.DesktopApp.Models.Toplists
 {
     internal sealed class ToplistBlock : BindableBase
     {
+        private readonly ToplistItem _creationItem;
+
         private string _title = default!; // Initializes throught property.
         public string Title
         {
@@ -39,7 +41,16 @@ namespace ProjectV.DesktopApp.Models.Toplists
             Number = number;
 
             // Initial item (always remains at the end of block).
-            _creationToplistBox = new ToplistBoxView(new ToplistItem(string.Empty, null, this));
+            _creationItem = new ToplistItem(string.Empty, null, this);
+            _creationToplistBox = new ToplistBoxView(_creationItem);
+        }
+
+        /// <summary>
+        /// Adds the text that the user typed into the creation box but did not add to the block.
+        /// </summary>
+        public void AddPendingItem()
+        {
+            _creationItem.AddOrUpdateItemCommand.Execute(null);
         }
 
         public void UpdateItems(IEnumerable<ToplistItem> items)
