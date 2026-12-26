@@ -123,11 +123,13 @@ namespace ProjectV.SteamService.Tests
 
             // Act.
             var lookup = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
-            provider.Time.Advance(TimeSpan.FromSeconds(3));
+            var timeout = provider.Time.PendingTimeout;
+            provider.Time.Advance(TimeSpan.FromSeconds(29));
             release.SetResult();
             var game = await lookup.WaitAsync(ContractServer.Timeout);
 
             // Assert.
+            timeout.Should().Be(TimeSpan.FromSeconds(30));
             game.ThingId.Should().Be(730);
             provider.NextRequests.Should().HaveCount(3);
             provider.Storage.FindAppIdByName("Middle").Should().Be(30);
@@ -275,10 +277,12 @@ namespace ProjectV.SteamService.Tests
             try
             {
                 var lookup = provider.NextCrawler.GetResponse(Target, outputResults: false).SingleAsync().AsTask();
+                var timeout = provider.Time.PendingTimeout;
                 provider.Time.Advance(TimeSpan.FromSeconds(30));
                 var game = await lookup.WaitAsync(ContractServer.Timeout);
 
                 // Assert.
+                timeout.Should().Be(TimeSpan.FromSeconds(30));
                 game.ThingId.Should().Be(730);
                 provider.NextRequests.Should().ContainSingle();
                 provider.Server.StatusCodes.Should().Equal(200, 200);

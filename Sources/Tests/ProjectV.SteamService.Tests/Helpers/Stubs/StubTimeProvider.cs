@@ -9,6 +9,8 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs
         private DateTimeOffset _now = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
         private RefreshTimer? _timer;
 
+        public TimeSpan? PendingTimeout => _timer is { Active: true } ? _timer.Deadline - _now : null;
+
         public StubTimeProvider()
         {
         }
@@ -37,23 +39,23 @@ namespace ProjectV.SteamService.Tests.Helpers.Stubs
 
         private sealed class RefreshTimer : ITimer
         {
-            private readonly DateTimeOffset _deadline;
             private readonly TimerCallback _callback;
             private readonly object? _state;
             private int _active = 1;
 
+            public DateTimeOffset Deadline { get; }
             public bool Active => Volatile.Read(ref _active) != 0;
 
             public RefreshTimer(DateTimeOffset deadline, TimerCallback callback, object? state)
             {
-                _deadline = deadline;
+                Deadline = deadline;
                 _callback = callback;
                 _state = state;
             }
 
             public void FireIfDue(DateTimeOffset now)
             {
-                if (now >= _deadline && Interlocked.Exchange(ref _active, 0) != 0)
+                if (now >= Deadline && Interlocked.Exchange(ref _active, 0) != 0)
                 {
                     _callback(_state);
                 }
