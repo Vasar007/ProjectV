@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using Acolyte.Assertions;
-using Acolyte.Common;
-using Acolyte.Linq;
+using ProjectV.Logging;
 using ProjectV.Options;
 
 namespace ProjectV
@@ -15,6 +13,12 @@ namespace ProjectV
     /// </summary>
     public static class EnvironmentVariablesParser
     {
+        /// <summary>
+        /// Logger instance for current class.
+        /// </summary>
+        private static readonly ILogger _logger =
+            LoggerFactory.CreateLoggerFor(typeof(EnvironmentVariablesParser));
+
         /// <summary>
         /// Name of the environment variable to read.
         /// </summary>
@@ -126,65 +130,44 @@ namespace ProjectV
         /// </summary>
         /// <param name="environmentVariableValue">Raw value of environment variable.</param>
         /// <returns>Dictionary with parsed values.</returns>
+        /// <remarks>
+        /// Each caller reads one key and cannot repair the variable. So a bad entry is only ignored,
+        /// and its option gets the default value. The other options keep their values.
+        /// </remarks>
         private static IReadOnlyDictionary<string, string> ParseEnvironmentVariableValue(
             string? environmentVariableValue)
         {
+            var values = new Dictionary<string, string>();
             if (string.IsNullOrEmpty(environmentVariableValue))
             {
-                return new Dictionary<string, string>();
+                return values;
             }
 
-            IReadOnlyList<string> keyValuePairsRaw = environmentVariableValue.Split(';', DefaultStringSplitOptions);
+            IReadOnlyList<string> entries = environmentVariableValue.Split(';', DefaultStringSplitOptions);
+            for (int i = 0; i < entries.Count; ++i)
+            {
+                string entry = entries[i];
+                int separatorIndex = entry.IndexOf('=');
+                if (separatorIndex < 0 || string.IsNullOrWhiteSpace(entry[..separatorIndex]))
+                {
+                    // This text can be a part of a secret with a semicolon, so log only its position.
+                    _logger.Warn($"Ignored entry {i + 1} of the '{EnvironmentVariableName}' variable: it has no key.");
+                    continue;
+                }
 
-            return keyValuePairsRaw
-                .Select(kv => ProcessKeyValuePair(kv))
-                .ToReadOnlyDictionary(entry => entry.Key, entry => entry.Value);
+                string key = entry[..separatorIndex];
+                string value = entry[(separatorIndex + 1)..];
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    _logger.Warn($"Ignored '{key}' in the '{EnvironmentVariableName}' variable: it has no value.");
+                }
+                else if (!values.TryAdd(key, value))
+                {
+                    _logger.Warn($"Ignored a repeated '{key}' in the '{EnvironmentVariableName}' variable.");
+                }
+            }
+
+            return values;
         }
-
-        /// <summary>
-        /// Processes single key-value pair of string.
-        /// </summary>
-        /// <param name="rawKeyValuePair">String value of pair.</param>
-        /// <returns>
-        /// The parsed key and value.
-        /// </returns>
-        /// <exception cref="ArgumentNullException">
-        /// <paramref name="rawKeyValuePair" /> is <c>null</c>.
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// <paramref name="rawKeyValuePair" /> presents empty string.
-        /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// <paramref name="rawKeyValuePair" /> has invalid format. -or-
-        /// <paramref name="rawKeyValuePair" /> has empty value among keys. -or-
-        /// <paramref name="rawKeyValuePair" /> has empty value among values.
-        /// </exception>
-        private static ParsedEntry ProcessKeyValuePair(string rawKeyValuePair)
-        {
-            rawKeyValuePair.ThrowIfNullOrEmpty(nameof(rawKeyValuePair));
-
-            var indexOfSeparator = rawKeyValuePair.IndexOf('=');
-            // If not found or it is the last character in the string.
-            if (indexOfSeparator == Constants.NotFoundIndex || rawKeyValuePair.Length - 1 == indexOfSeparator)
-            {
-                throw new InvalidOperationException("The environment variable contains an invalid entry.");
-            }
-
-            var key = rawKeyValuePair[..indexOfSeparator];
-            var value = rawKeyValuePair[(indexOfSeparator + 1)..];
-
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new InvalidOperationException($"Environment variable has empty value among keys: '{key}'.");
-            }
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new InvalidOperationException($"Environment variable has empty value among values: '{value}'.");
-            }
-
-            return new ParsedEntry(key, value);
-        }
-
-        private readonly record struct ParsedEntry(string Key, string Value);
     }
 }

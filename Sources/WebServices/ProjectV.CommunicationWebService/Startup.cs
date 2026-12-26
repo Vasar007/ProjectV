@@ -1,4 +1,6 @@
-﻿using Acolyte.Assertions;
+﻿using System;
+using System.Buffers.Text;
+using Acolyte.Assertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -36,9 +38,12 @@ namespace ProjectV.CommunicationWebService
         {
             var serviceOptionsSection = Configuration.GetSection(nameof(ProjectVServiceOptions));
             var jwtOptionsSecion = Configuration.GetSection(nameof(JwtOptions));
+            var userServiceOptionsSection = Configuration.GetSection(nameof(UserServiceOptions));
             var jwtConfig = jwtOptionsSecion.GetChecked<JwtOptions>();
+            var serviceOptions = serviceOptionsSection.GetChecked<ProjectVServiceOptions>();
+            ValidateOptions(serviceOptions, jwtConfig, userServiceOptionsSection.Get<UserServiceOptions>());
 
-            services.AddHttpClientWithOptions(serviceOptionsSection.GetChecked<ProjectVServiceOptions>().HttpClient);
+            services.AddHttpClientWithOptions(serviceOptions.HttpClient);
             services.AddSingleton<IConfigurationReceiver, ConfigurationReceiver>();
             services.AddSingleton<IProcessingResponseReceiver, ProcessingResponseReceiver>();
 
@@ -57,7 +62,7 @@ namespace ProjectV.CommunicationWebService
             services
                 .Configure<ProjectVServiceOptions>(serviceOptionsSection)
                 .Configure<JwtOptions>(jwtOptionsSecion)
-                .Configure<UserServiceOptions>(Configuration.GetSection(nameof(UserServiceOptions)));
+                .Configure<UserServiceOptions>(userServiceOptionsSection);
 
             services
                 .AddMvc(mvcOptions => mvcOptions.EnableEndpointRouting = false)
@@ -109,6 +114,44 @@ namespace ProjectV.CommunicationWebService
             {
                 endpoints.MapControllers();
             });
+        }
+
+        // The bot uses the same options types with fewer values, so only the values of this service are required.
+        private static void ValidateOptions(ProjectVServiceOptions serviceOptions, JwtOptions jwtOptions,
+            UserServiceOptions? userServiceOptions)
+        {
+            serviceOptions.Validate();
+
+            RestApiOptions restApi = serviceOptions.RestApi;
+            EnsureWebAddress(
+                restApi.ConfigurationServiceBaseAddress, nameof(restApi.ConfigurationServiceBaseAddress)
+            );
+            EnsureWebAddress(
+                restApi.ProcessingServiceBaseAddress, nameof(restApi.ProcessingServiceBaseAddress)
+            );
+            restApi.ConfigurationServiceApiUrl.ThrowIfNullOrWhiteSpace(nameof(restApi.ConfigurationServiceApiUrl));
+            restApi.ProcessingServiceApiUrl.ThrowIfNullOrWhiteSpace(nameof(restApi.ProcessingServiceApiUrl));
+
+            userServiceOptions?.Validate();
+
+            if (!Base64.IsValid(jwtOptions.SecretKey))
+            {
+                throw new ArgumentException(
+                    "The secret key for tokens must be Base64 text.", nameof(jwtOptions.SecretKey)
+                );
+            }
+        }
+
+        private static void EnsureWebAddress(string? address, string optionName)
+        {
+            // On Linux, a path such as "/processing" is also an absolute URI.
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new ArgumentException(
+                    "The address of the service must be an absolute HTTP or HTTPS URL.", optionName
+                );
+            }
         }
     }
 }
