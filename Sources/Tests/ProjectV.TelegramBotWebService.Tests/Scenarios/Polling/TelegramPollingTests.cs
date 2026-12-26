@@ -6,7 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using ProjectV.Models.Internal;
 using ProjectV.Models.WebServices.Requests;
+using ProjectV.Models.WebServices.Responses;
 using Xunit;
 using static ProjectV.TelegramBotWebService.Tests.Scenarios.Polling.PollingFixture;
 
@@ -254,6 +256,108 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Polling
             fixture.Api.Replies.Should().OnlyContain(reply => reply.GetProperty("chat_id").GetInt64() == FirstChat);
             var messages = fixture.Api.Replies.Select(reply => reply.GetProperty("text").GetString()!).ToArray();
             AssertRatings(messages, expected);
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_NoRatings_SaysThatNothingWasFound()
+        {
+            // Arrange.
+            const string expected = "No ratings were found for the requested titles.";
+            await using var fixture = new PollingFixture([], new RatingBatch([], FirstRating, SecondRating));
+            var job = new StartJobParamsRequest { ThingNames = ["Unknown title"] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be(expected);
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_FailedJobWithoutRatings_ReportsTheFailure()
+        {
+            // Arrange.
+            await using var fixture = new PollingFixture([], new RatingBatch([], FirstRating, SecondRating));
+            fixture.Client.Response!.Metadata.ResultStatus = ServiceStatus.Error;
+            var job = new StartJobParamsRequest { ThingNames = ["Unknown title"] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be("Cannot process request. Error: The rating job failed.");
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_ServiceUnavailable_ReportsTheServiceError()
+        {
+            // Arrange.
+            await using var fixture = new PollingFixture([]);
+            fixture.Client.Error = new ErrorResponse { ErrorMessage = "Service unavailable." };
+            var job = new StartJobParamsRequest { ThingNames = ["Unknown title"] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be(
+                "Cannot process request. Error: Processing request to service failed: Service unavailable."
+            );
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_FewerRatingsThanTitles_ShowsBothCounts()
+        {
+            // Arrange.
+            const string title = "Arrival";
+            var expected = ResultsHeader + Environment.NewLine + ExpectedRatingLine(title) +
+                "Titles in the request: 3. Works with a rating: 1." + Environment.NewLine;
+            await using var fixture = new PollingFixture([], new RatingBatch([title], FirstRating, SecondRating));
+            var job = new StartJobParamsRequest { ThingNames = [title, "Unknown title", "Up"] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be(expected);
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_RepeatedAndBlankTitles_ShowsOnlyTheRatings()
+        {
+            // Arrange.
+            const string title = "Arrival";
+            var expected = ResultsHeader + Environment.NewLine + ExpectedRatingLine(title);
+            await using var fixture = new PollingFixture([], new RatingBatch([title], FirstRating, SecondRating));
+            var job = new StartJobParamsRequest { ThingNames = [title, title, $" {title} ", " "] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be(expected);
+        }
+
+        [Fact]
+        public async Task ScheduleRequestAsync_TwoWorksWithOneTitle_ShowsOneLineForEachWork()
+        {
+            // Arrange.
+            const string title = "Dune";
+            var expected = ResultsHeader + Environment.NewLine + ExpectedRatingLine(title) + ExpectedRatingLine(title);
+            await using var fixture = new PollingFixture([], new RatingBatch([title, title], FirstRating, SecondRating));
+            var job = new StartJobParamsRequest { ThingNames = [title, "Dune 1984"] };
+
+            // Act.
+            await fixture.Receiver.ScheduleRequestAsync(fixture.Bot, FirstChat, job, CancellationToken.None);
+
+            // Assert.
+            JsonElement reply = fixture.Api.Replies.Should().ContainSingle().Which;
+            reply.GetProperty("text").GetString().Should().Be(expected);
         }
 
         #endregion
