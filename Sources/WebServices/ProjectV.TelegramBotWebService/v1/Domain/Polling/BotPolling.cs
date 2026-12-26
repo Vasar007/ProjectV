@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
 using Microsoft.Extensions.Options;
@@ -39,6 +40,31 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Polling
 
         public async Task StartReceivingUpdatesAsync(CancellationToken cancellationToken)
         {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await ReceiveUpdatesAsync(cancellationToken);
+                    return;
+                }
+                catch (Exception ex) when (
+                    ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // The handler logs the error and waits before the next attempt.
+                    await _updateHandler.HandleErrorAsync(
+                        _botService.BotClient,
+                        ex,
+                        HandleErrorSource.PollingError,
+                        cancellationToken
+                    );
+                }
+            }
+        }
+
+        #endregion
+
+        private async Task ReceiveUpdatesAsync(CancellationToken cancellationToken)
+        {
             _logger.Info("Need to delete webhook at first to start receiving updates via polling.");
 
             await _botService.DeleteWebhookAsync(DropPendingUpdatesOnDelete, cancellationToken);
@@ -62,7 +88,5 @@ namespace ProjectV.TelegramBotWebService.v1.Domain.Polling
 
             _logger.Info("Receiving updates from Telegram API via polling has been finished.");
         }
-
-        #endregion
     }
 }

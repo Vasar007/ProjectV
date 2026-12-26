@@ -42,6 +42,8 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure
                 },
             };
             factory.Settings["Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics"] = "Information";
+            factory.Settings["TelegramBotWebServiceOptions:IgnoreServiceSetupErrors"] =
+                _scenario.IgnoreServiceSetupErrors.ToString();
             if (_scenario.ServiceApiUrl is not null)
             {
                 factory.Settings["TelegramBotWebServiceOptions:ServiceApiUrl"] = _scenario.ServiceApiUrl;

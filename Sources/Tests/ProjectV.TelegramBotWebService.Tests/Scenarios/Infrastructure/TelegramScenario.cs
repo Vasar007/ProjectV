@@ -7,6 +7,7 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Infrastructure
         TelegramBotWebServiceWorkingMode Mode,
         string? ServiceApiUrl = null,
         bool UseBotTokenInUrl = false,
+        bool IgnoreServiceSetupErrors = false,
         TelegramMessage? FirstMessage = null)
     {
         public static TelegramScenario DefaultWebhook { get; } =

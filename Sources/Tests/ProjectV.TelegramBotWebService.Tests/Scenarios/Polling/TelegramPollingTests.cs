@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -187,6 +188,30 @@ namespace ProjectV.TelegramBotWebService.Tests.Scenarios.Polling
             api.Replies.Should().HaveCount(6);
             AssertReply(api.Replies[4], group, "Cancel the operation.");
             AssertReply(api.Replies[5], group, "Enter data for Omdb.");
+        }
+
+        [Theory]
+        [InlineData("deleteWebhook")]
+        [InlineData("getUpdates")]
+        public async Task Polling_FirstCallFails_WaitsAndThenProcessesTheCommand(string method)
+        {
+            // Arrange.
+            var shortestWait = TimeSpan.FromSeconds(1);
+            await using var fixture = new PollingFixture([
+                new(InitialOffset, FirstChat, StartCommand),
+            ]);
+            var api = fixture.Api;
+            api.Failures[method] = 1;
+            var watch = Stopwatch.StartNew();
+
+            // Act.
+            await fixture.Processor.StartAsync(CancellationToken.None);
+            await api.NextPoll.WaitAsync(fixture.Timeout);
+
+            // Assert.
+            watch.Elapsed.Should().BeGreaterThan(shortestWait);
+            JsonElement reply = api.Replies.Should().ContainSingle().Which;
+            AssertReply(reply, FirstChat, Greeting);
         }
 
         #endregion

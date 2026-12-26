@@ -14,6 +14,8 @@ namespace ProjectV.CommonWebApi.Service.Hosted
 
         private readonly IHostedService _realHostedService;
 
+        private volatile bool _isStopping;
+
 
         public HostedServiceSafeWrapper(
             IHostedService realHostedService)
@@ -34,12 +36,20 @@ namespace ProjectV.CommonWebApi.Service.Hosted
             catch (Exception ex)
             {
                 _logger.Error(ex, "Failed to start hosted service.");
+                return;
+            }
+
+            // The host sees only this wrapper, so it cannot report a background task that fails later.
+            if (_realHostedService is BackgroundService { ExecuteTask: { } execution })
+            {
+                _ = LogExecutionFailureAsync(execution);
             }
         }
 
         public async Task StopAsync(CancellationToken cancellationToken)
         {
             _logger.Info("Stopping hosted service with safe wrapper.");
+            _isStopping = true;
 
             try
             {
@@ -52,5 +62,21 @@ namespace ProjectV.CommonWebApi.Service.Hosted
         }
 
         #endregion
+
+        private async Task LogExecutionFailureAsync(Task execution)
+        {
+            try
+            {
+                await execution;
+            }
+            catch (OperationCanceledException) when (_isStopping)
+            {
+                // Cancellation is the normal end of a background task during a stop.
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Hosted service failed after its start.");
+            }
+        }
     }
 }

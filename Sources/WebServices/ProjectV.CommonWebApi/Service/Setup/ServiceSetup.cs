@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
@@ -32,11 +33,15 @@ namespace ProjectV.CommonWebApi.Service.Setup
             _logger.Info("Executing pre-run actions.");
 
             var preRunHanlder = _actionsFactory.CreatePreRunActions(cancellationToken);
-            await ProcessActionsAsync(
+            var exceptions = await ProcessActionsAsync(
                 preRunHanlder.Actions,
                 "Failed to perform pre-run action.",
                 cancellationToken
             );
+            if (exceptions.Count > 0)
+            {
+                throw new AggregateException("Failed to perform pre-run actions.", exceptions);
+            }
 
             _logger.Info("Pre-run actions have been completed.");
             return new AsyncDisposableAction(() => preRunHanlder.OnRunFailAction.DoAsync());
@@ -58,14 +63,16 @@ namespace ProjectV.CommonWebApi.Service.Setup
 
         #endregion
 
-        private static async Task ProcessActionsAsync(IReadOnlyList<IServiceSetupAction> actions,
-            string errorMessage, CancellationToken cancellationToken)
+        private static async Task<IReadOnlyList<Exception>> ProcessActionsAsync(
+            IReadOnlyList<IServiceSetupAction> actions, string errorMessage,
+            CancellationToken cancellationToken)
         {
             var resultsOrExceptions = await actions
                 .SafeParallelForEachAwaitAsync(action => action.DoAsync(), cancellationToken);
 
             var exceptions = resultsOrExceptions.UnwrapResultsOrExceptions();
             _logger.Errors(exceptions, errorMessage);
+            return exceptions;
         }
     }
 }
