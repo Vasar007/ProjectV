@@ -35,11 +35,16 @@ namespace ProjectV.OmdbService.Tests.Helpers
             }
         }
 
+        public static OmdbFixture WithResponse(string title, string body, HttpStatusCode status = HttpStatusCode.OK)
+        {
+            var server = ContractServer.StartWithJson(MovieRequest(title), body, status);
+            return new OmdbFixture(server, culture: "");
+        }
+
         public static OmdbFixture WithRejectedKey(string title)
         {
             const string body = "{\"Response\":\"False\",\"Error\":\"Invalid API key!\"}";
-            var server = ContractServer.StartWithJson(MovieRequest(title), body, HttpStatusCode.Unauthorized);
-            return new OmdbFixture(server, culture: "");
+            return WithResponse(title, body, HttpStatusCode.Unauthorized);
         }
 
         public void AddMovie(string title, string fixture)
