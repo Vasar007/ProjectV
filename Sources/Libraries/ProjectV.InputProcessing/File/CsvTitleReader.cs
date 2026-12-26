@@ -57,6 +57,19 @@ namespace ProjectV.IO.Input.File
                 if (status is null || string.IsNullOrEmpty(csv.GetString(status)))
                 {
                     string name = csv.GetString(title);
+                    if (csv.Headers.Count == 1 && csv.FieldCount > 1)
+                    {
+                        // Drop empty trailing fields, but keep separators inside a quoted title.
+                        int count = csv.FieldCount;
+                        while (count > 1 && string.IsNullOrEmpty(csv.GetString(count - 1)))
+                        {
+                            --count;
+                        }
+
+                        var parts = Enumerable.Range(0, count).Select(index => csv.GetString(index));
+                        name = string.Join(delimiter, parts);
+                    }
+
                     yield return separator.Length == 1 && separator[0] == delimiter
                         ? name
                         : name.Replace(delimiter.ToString(), separator, StringComparison.Ordinal);

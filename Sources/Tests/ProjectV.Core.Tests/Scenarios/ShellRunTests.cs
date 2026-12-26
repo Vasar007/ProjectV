@@ -50,6 +50,22 @@ namespace ProjectV.Core.Tests.Scenarios
             AssertSaveAttempt(fixture, movie);
         }
 
+        [Theory]
+        [InlineData("")]
+        [InlineData("  ")]
+        public async Task Run_WithABlankStorageName_ReadsTheDefaultInput(string storageName)
+        {
+            // Arrange.
+            using var fixture = new ShellRunFixture(Query, CreateMovie(), accept: true);
+
+            // Act.
+            var status = await fixture.Shell.Run(storageName).WaitAsync(Timeout);
+
+            // Assert.
+            status.Should().Be(ServiceStatus.Ok);
+            fixture.Input.StorageName.Should().Be(ShellDataGenerator.DefaultInputName);
+        }
+
         [Fact]
         public async Task Run_WhenTheOutputRejectsTheRating_ReturnsOutputUnsaved()
         {

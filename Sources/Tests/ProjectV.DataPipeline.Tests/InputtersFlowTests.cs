@@ -96,6 +96,35 @@ namespace ProjectV.DataPipeline.Tests
         }
 
         [Fact]
+        public async Task ProcessAsync_WithSpacesAroundTitles_TrimsBeforeTheLengthAndDuplicateFilters()
+        {
+            // Arrange.
+            var titles = new[] { $" {ShortTitle} ", $" {ValidTitle}\t", ValidTitle, $"{ValidTitle} " };
+            using var fixture = new InputtersFlowFixture([titles]);
+
+            // Act.
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
+
+            // Assert.
+            output.Should().Equal(ValidTitle);
+        }
+
+        [Fact]
+        public async Task ProcessAsync_WithNullOrBlankTitles_EmitsTheNextValidTitle()
+        {
+            // Arrange.
+            using var fixture = new InputtersFlowFixture([[null!, "    ", ValidTitle]]);
+
+            // Act.
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
+
+            // Assert.
+            output.Should().Equal(ValidTitle);
+        }
+
+        [Fact]
         public async Task ProcessAsync_WithDuplicateAcrossSources_EmitsSharedTitleOnceAndBothLaterTitles()
         {
             // Arrange.
