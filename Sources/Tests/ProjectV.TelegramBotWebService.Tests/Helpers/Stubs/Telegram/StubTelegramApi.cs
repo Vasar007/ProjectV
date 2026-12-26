@@ -18,6 +18,11 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         private readonly TaskCompletionSource<CancellationToken> _nextPoll =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>
+        /// Number of calls to answer with an error before a method starts to work.
+        /// </summary>
+        public Dictionary<string, int> Failures { get; } = new();
+
         public List<string> Calls { get; } = new();
         public List<JsonElement> Polls { get; } = new();
         public List<JsonElement> Replies { get; } = new();
@@ -43,6 +48,12 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
         {
             string method = request.RequestUri!.Segments[^1];
             Calls.Add(method);
+            if (Failures.TryGetValue(method, out int failuresLeft) && failuresLeft > 0)
+            {
+                Failures[method] = failuresLeft - 1;
+                return RespondWithError();
+            }
+
             if (method == "getWebhookInfo")
             {
                 return Respond(new { url = WebhookAddress, has_custom_certificate = false, pending_update_count = 0 });
@@ -95,6 +106,14 @@ namespace ProjectV.TelegramBotWebService.Tests.Helpers.Stubs.Telegram
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = JsonContent.Create(new { ok = true, result })
+            };
+        }
+
+        private static HttpResponseMessage RespondWithError()
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = JsonContent.Create(new { ok = false, error_code = 401, description = "Unauthorized" })
             };
         }
     }

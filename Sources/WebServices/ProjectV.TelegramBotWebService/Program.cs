@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Acolyte.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,7 +17,7 @@ namespace ProjectV.TelegramBotWebService
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor(typeof(Program));
 
 
-        private static async Task Main(string[] args)
+        private static async Task<int> Main(string[] args)
         {
             try
             {
@@ -41,10 +42,13 @@ namespace ProjectV.TelegramBotWebService
 
                 // Execute post-run actions.
                 await serviceSetup.PostRunAsync();
+
+                return ExitCodes.Success;
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, $"Exception occurred in {nameof(Main)} method.");
+                return ExitCodes.Fail;
             }
             finally
             {

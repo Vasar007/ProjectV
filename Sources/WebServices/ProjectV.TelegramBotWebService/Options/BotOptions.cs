@@ -31,8 +31,12 @@ namespace ProjectV.TelegramBotWebService.Options
             Webhook.ThrowIfNull(nameof(Webhook));
             Polling.ThrowIfNull(nameof(Polling));
 
+            Commands.Validate();
+            Polling.Validate();
+
             Token.ThrowIfNullOrWhiteSpace(nameof(Token));
-            NewLineSeparator.ThrowIfNullOrWhiteSpace(nameof(NewLineSeparator));
+            // The default separator is a line break, which counts as white space.
+            NewLineSeparator.ThrowIfNullOrEmpty(nameof(NewLineSeparator));
         }
 
         #endregion

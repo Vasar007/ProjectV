@@ -29,6 +29,13 @@ namespace ProjectV.TelegramBotWebService.Options
             Bot.ThrowIfNull(nameof(Bot));
             ServiceApiUrl.ThrowIfNullOrWhiteSpace(nameof(ServiceApiUrl));
             WorkingMode.ThrowIfUndefined(nameof(WorkingMode));
+
+            Bot.Validate();
+            if (!IsMode(TelegramBotWebServiceWorkingMode.PollingViaHostedService))
+            {
+                // Polling never registers a webhook, so it needs no webhook address.
+                Bot.Webhook.Validate();
+            }
         }
 
         #endregion

@@ -17,6 +17,8 @@ namespace ProjectV.TelegramBotWebService.v1.Domain
     {
         private static readonly ILogger _logger = LoggerFactory.CreateLoggerFor<UpdateService>();
 
+        private static readonly TimeSpan _pollingRetryDelay = TimeSpan.FromSeconds(5);
+
         private readonly ITelegramTextProcessor _textProcessor;
         private readonly IBotHandler<Message> _messageHandler;
 
@@ -75,11 +77,17 @@ namespace ProjectV.TelegramBotWebService.v1.Domain
             return Task.CompletedTask;
         }
 
-        public Task HandleErrorAsync(Exception exception, HandleErrorSource source,
+        public async Task HandleErrorAsync(Exception exception, HandleErrorSource source,
            CancellationToken cancellationToken = default)
         {
             _logger.Error(exception, $"Failed to process update request. Error source: [{source}].");
-            return Task.CompletedTask;
+
+            if (source == HandleErrorSource.PollingError)
+            {
+                // The caller polls again as soon as this method returns. A stop ends the wait early.
+                await Task.Delay(_pollingRetryDelay, cancellationToken)
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
         }
 
         #endregion
