@@ -134,6 +134,22 @@ namespace ProjectV.Crawlers.Tests
         }
 
         [Fact]
+        public async Task CreateFlow_CrawlerIsCanceledBeforeEnumeration_ReportsTheCancellation()
+        {
+            // Arrange.
+            var failure = new OperationCanceledException("The crawler gave up before the search.");
+            using var manager = CreateManager();
+            manager.Add(CreateFailingCrawler(failure, failDuringEnumeration: false));
+            var flow = manager.CreateFlow();
+            var process = () => flow.ProcessAsync(new[] { MovieTitle }).WaitAsync(Timeout);
+
+            // Act & Assert.
+            var error = await process.Should().ThrowExactlyAsync<AggregateException>();
+            error.Which.Flatten().InnerExceptions.Should().ContainSingle()
+                .Which.InnerException.Should().BeSameAs(failure);
+        }
+
+        [Fact]
         public async Task CreateFlow_CrawlerFailsDuringEnumeration_PreservesTheCauseOfTheFailedTask()
         {
             // Arrange.

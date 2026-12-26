@@ -35,6 +35,20 @@ namespace ProjectV.DataPipeline.Tests
         }
 
         [Fact]
+        public async Task ProcessAsync_WithoutInputters_CompletesWithoutOutput()
+        {
+            // Arrange.
+            using var fixture = new InputtersFlowFixture([]);
+
+            // Act.
+            var processing = fixture.Flow.ProcessAsync([StorageName], completeFlowOnFinish: true);
+            var output = await fixture.Output.CollectAsync(processing, Timeout);
+
+            // Assert.
+            output.Should().BeEmpty();
+        }
+
+        [Fact]
         public async Task ProcessAsync_WithOnlyShortTitles_CompletesWithoutOutput()
         {
             // Arrange.

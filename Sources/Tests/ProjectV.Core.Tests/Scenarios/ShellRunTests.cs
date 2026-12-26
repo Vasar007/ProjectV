@@ -81,6 +81,25 @@ namespace ProjectV.Core.Tests.Scenarios
             fixture.Output.Attempts.Should().BeEmpty();
         }
 
+        [Theory]
+        [InlineData(typeof(TaskCanceledException))]
+        [InlineData(typeof(OperationCanceledException))]
+        public async Task Run_WhenTheOnlyCrawlerIsCanceled_ReturnsErrorWithoutSaving(Type cancellation)
+        {
+            // Arrange.
+            var failure = (Exception) Activator.CreateInstance(cancellation)!;
+            using var fixture = new ShellRunFixture(Query, failure);
+
+            // Act.
+            var status = await fixture.Shell.Run(InputName).WaitAsync(Timeout);
+
+            // Assert.
+            using var scope = new AssertionScope();
+            status.Should().Be(ServiceStatus.Error);
+            fixture.Crawler.Queries.Should().Equal(Query);
+            fixture.Output.Attempts.Should().BeEmpty();
+        }
+
         #endregion
 
         #region Helper Methods
