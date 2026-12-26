@@ -21,17 +21,16 @@ let private findFilesAsync (tree: ContentTree) contentType =
 let private getPaths (tree: ContentTree) relativePaths =
     relativePaths |> List.map tree.GetPath |> List.sort
 
-// The linked folders hold no movies. A scan that follows a cycle would list each one many times.
 [<Fact>]
-let ``Scan finds the files when a folder links to its parent`` () =
+let ``A folder that links to itself returns its movie only once`` () =
     task {
         use tree = new ContentTree()
-        tree.AddFile("Selected/A/film.mkv")
+        tree.AddFile("Selected/A/extras/film.mkv")
         tree.AddFolderLink("Selected/A/extras/loop", "Selected/A/extras")
 
         let! actual = findFilesAsync tree ContentType.Movie
 
-        let expected = getPaths tree [ "Selected/A/film.mkv" ]
+        let expected = getPaths tree [ "Selected/A/extras/film.mkv" ]
         test <@ actual = expected @>
     }
 
@@ -134,16 +133,18 @@ let ``Hidden folder keeps its files`` () =
     }
 
 [<Fact>]
-let ``A selected folder link and a cycle in its child return one movie`` () =
+let ``Links back to a selected folder alias and its child do not repeat movies`` () =
     task {
         use tree = new ContentTree()
+        tree.AddFile("Selected/root.mkv")
         tree.AddFile("Selected/A/film.mkv")
         tree.AddFolderLink("Selected/A/loop", "Selected/A")
+        tree.AddFolderLink("Selected/A/up", "Selected")
         tree.AddFolderLink("Alias", "Selected")
 
         let! groups =
             (ContentFinder.FindContentForDirAsync (tree.GetPath "Alias") ContentType.Movie).WaitAsync(scanTimeout)
-        let actual = groups.Values |> Seq.concat |> Seq.toList
-        let expected = getPaths tree [ "Alias/A/film.mkv" ]
+        let actual = groups.Values |> Seq.concat |> Seq.sort |> Seq.toList
+        let expected = getPaths tree [ "Alias/root.mkv"; "Alias/A/film.mkv" ]
         test <@ actual = expected @>
     }
