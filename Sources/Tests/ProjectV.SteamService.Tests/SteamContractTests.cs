@@ -1,13 +1,16 @@
 ﻿using System;
 using System.Globalization;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
+using Newtonsoft.Json;
 using ProjectV.ContractTests;
 using ProjectV.Models.Data;
 using ProjectV.SteamService.Models;
 using ProjectV.SteamService.Tests.Helpers;
+using ProjectV.SteamService.Tests.Helpers.Stubs.Http;
 using ProjectV.SteamService.Tests.TestCases;
 using ProjectV.Tests.Cases;
 using Xunit;
@@ -22,6 +25,19 @@ namespace ProjectV.SteamService.Tests
 
         public SteamContractTests()
         {
+        }
+
+        [Fact]
+        public void CreateClient_WithDefaultTransports_AcceptsTheCatalogKey()
+        {
+            // Arrange.
+            const string apiKey = CatalogResponse.ApiKey;
+
+            // Act.
+            using var client = SteamApiClientFactory.CreateClient(apiKey);
+
+            // Assert.
+            client.ApiKey.Should().Be(apiKey);
         }
 
         #region GetAppListAsync Tests
@@ -90,6 +106,102 @@ namespace ProjectV.SteamService.Tests
             // Assert.
             provider.Server.StatusCodes.Should().Equal(200);
             game.Should().BeNull();
+        }
+
+        [Theory]
+        [ClassData(typeof(UnsupportedAgeCases))]
+        public async Task TryGetSteamAppAsync_UnsupportedAge_SkipsTheGame(TestCase<UnsupportedAge> testCase)
+        {
+            // Arrange.
+            using var provider = SteamDetailsFixture.WithAge(GameId, testCase.Value.Age);
+
+            // Act.
+            var game = await provider.Client.TryGetSteamAppAsync(
+                GameId, SteamCountryCode.USA, SteamResponseLanguage.English, provider.Token
+            );
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
+            game.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_NumberInPlaceOfGenres_ReportsFailure()
+        {
+            // Arrange.
+            using var provider = SteamDetailsFixture.WithInvalidGenres(GameId);
+
+            // Act.
+            var getGame = () => provider.Client.TryGetSteamAppAsync(
+                GameId, SteamCountryCode.USA, SteamResponseLanguage.English, provider.Token
+            );
+
+            // Assert.
+            await getGame.Should().ThrowAsync<JsonSerializationException>();
+            provider.Server.StatusCodes.Should().Equal(200);
+        }
+
+        [Theory]
+        [ClassData(typeof(InvalidStoreReplyCases))]
+        public async Task TryGetSteamAppAsync_InvalidStoreReply_ReportsFailure(
+            TestCase<InvalidStoreReply> testCase
+        )
+        {
+            // Arrange.
+            using var provider = SteamDetailsFixture.WithInvalidReply(GameId, testCase.Value.Body);
+
+            // Act.
+            var getGame = () => provider.Client.TryGetSteamAppAsync(
+                GameId, SteamCountryCode.USA, SteamResponseLanguage.English, provider.Token
+            );
+
+            // Assert.
+            await getGame.Should().ThrowAsync<System.Text.Json.JsonException>();
+            provider.Server.StatusCodes.Should().Equal(200);
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_ServiceUnavailable_ReportsFailure()
+        {
+            // Arrange.
+            const SteamResponseLanguage language = SteamResponseLanguage.English;
+            using var provider = SteamDetailsFixture.WithUnavailableStore(GameId, language);
+
+            // Act.
+            var getGame = () => provider.Client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, language);
+
+            // Assert.
+            await getGame.Should().ThrowAsync<HttpRequestException>();
+            provider.Server.StatusCodes.Should().Equal(503);
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_ConnectionLost_ReportsFailure()
+        {
+            // Arrange.
+            var error = new HttpRequestException("Connection lost.");
+            using var client = SteamTestClient.WithStoreFailure(error);
+
+            // Act.
+            var getGame = () => client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, SteamResponseLanguage.English);
+
+            // Assert.
+            var failure = await getGame.Should().ThrowAsync<HttpRequestException>();
+            failure.Which.Should().BeSameAs(error);
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_StoreTimeoutWithoutCallerCancellation_ReportsFailure()
+        {
+            // Arrange.
+            var error = new TaskCanceledException("Store timeout.", new TimeoutException());
+            using var client = SteamTestClient.WithStoreFailure(error);
+
+            // Act.
+            var getGame = () => client.TryGetSteamAppAsync(GameId, SteamCountryCode.USA, SteamResponseLanguage.English);
+
+            // Assert.
+            await getGame.Should().ThrowAsync<OperationCanceledException>();
         }
 
         [Fact]

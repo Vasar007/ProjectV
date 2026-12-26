@@ -1,14 +1,17 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
+using Newtonsoft.Json;
 using ProjectV.Logging;
 using ProjectV.Models.Data;
 using ProjectV.SteamService.Mappers;
 using ProjectV.SteamService.Models;
 using SteamWebApiLib;
+using SteamWebApiLib.Exceptions;
 
 namespace ProjectV.SteamService
 {
@@ -26,18 +29,36 @@ namespace ProjectV.SteamService
 
 
         public SteamApiClient(string apiKey)
-            : this(apiKey, static config => new SteamWebApiLib.SteamApiClient(config))
+            : this(apiKey, static _ => (
+                new HttpClientHandler(),
+                new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
+            ))
         {
         }
 
-        internal SteamApiClient(string apiKey, Func<SteamApiConfig, SteamWebApiLib.SteamApiClient> createClient)
+        internal SteamApiClient(
+            string apiKey,
+            Func<SteamApiConfig, (HttpMessageHandler Store, HttpMessageHandler Catalog)> createHandlers
+        )
         {
             ApiKey = apiKey.ThrowIfNullOrWhiteSpace(nameof(apiKey));
-            _steamApiClient = createClient(new SteamApiConfig
+            var config = new SteamApiConfig
             {
                 ApiKey = ApiKey,
                 CatalogGamesOnly = true,
-            });
+            };
+            var (store, catalog) = createHandlers(config);
+            var checkedStore = new SteamStoreReplyHandler(store);
+            try
+            {
+                _steamApiClient = SteamWebApiLib.SteamApiClient.CreateWithHandlers(config, checkedStore, catalog);
+            }
+            catch
+            {
+                checkedStore.Dispose();
+                catalog.Dispose();
+                throw;
+            }
         }
 
         public async Task<SteamBriefInfoContainer> GetAppListAsync(
@@ -80,17 +101,28 @@ namespace ProjectV.SteamService
                 };
                 return DataMapperSteamGame.Transform(response, dateCulture);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
+            catch (Exception ex) when (IsUnavailableGame(ex, appId))
             {
                 _logger.Warn(ex, "Exception occurred during processing response for " +
                                  $"\"{appId.ToString()}\".");
 
                 return null;
             }
+        }
+
+        private static bool IsUnavailableGame(Exception error, int appId)
+        {
+            // The SDK expects an integer age and a complete price. Other errors can mean a broken reply.
+            string data = appId.ToString(CultureInfo.InvariantCulture) + ".data.";
+            return error switch
+            {
+                SteamApiBadRequestException => true,
+                JsonReaderException reader => reader.Path == data + "required_age",
+                // A reply cut after the age has the same path but no conversion error.
+                JsonSerializationException json => json.Path == data + "price_overview" ||
+                    (json.Path == data + "required_age" && json.InnerException is InvalidCastException),
+                _ => false,
+            };
         }
 
         #region IDisposable Implementation
