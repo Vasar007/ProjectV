@@ -20,15 +20,27 @@ namespace ProjectV.ConfigurationWebService.Tests.ForTests
             return new TestWebApplicationFactory<Startup>();
         }
 
-        protected Task<HttpResponseMessage> RequestConfigurationAsync(IReadOnlyList<string> services)
+        /// <summary>
+        /// Sends a valid request with one replaced list. The value <see langword="null" /> removes the list.
+        /// </summary>
+        protected Task<HttpResponseMessage> RequestConfigurationAsync(string list, IReadOnlyList<string>? names)
         {
-            var requirements = new
+            var requirements = new Dictionary<string, IReadOnlyList<string>>
             {
-                Input = new[] { "LocalFileReaderSimple" },
-                Services = services,
-                Appraisals = new[] { "TmdbCommon" },
-                Output = new[] { "LocalFileWriter" },
+                ["Input"] = ["LocalFileReaderSimple"],
+                ["Services"] = ["Tmdb"],
+                ["Appraisals"] = ["TmdbCommon"],
+                ["Output"] = ["LocalFileWriter"],
             };
+            if (names is null)
+            {
+                requirements.Remove(list);
+            }
+            else
+            {
+                requirements[list] = names;
+            }
+
             return Client.PostAsJsonAsync(ConfigurationPath, requirements);
         }
     }

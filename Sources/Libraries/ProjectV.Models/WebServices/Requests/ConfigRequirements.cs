@@ -6,16 +6,25 @@ namespace ProjectV.Models.WebServices.Requests
 {
     public sealed class ConfigRequirements
     {
-        public IReadOnlyList<string> Input { get; }
+        [JsonProperty(Required = Required.Always)]
+        public IReadOnlyList<string> Input { get; private set; } = default!;
 
-        public IReadOnlyList<string> Services { get; }
+        [JsonProperty(Required = Required.Always)]
+        public IReadOnlyList<string> Services { get; private set; } = default!;
 
-        public IReadOnlyList<string> Appraisals { get; }
+        [JsonProperty(Required = Required.Always)]
+        public IReadOnlyList<string> Appraisals { get; private set; } = default!;
 
-        public IReadOnlyList<string> Output { get; }
+        [JsonProperty(Required = Required.Always)]
+        public IReadOnlyList<string> Output { get; private set; } = default!;
 
 
+        // The JSON reader reports a missing list only after it creates the object, so this one must not throw.
         [JsonConstructor]
+        private ConfigRequirements()
+        {
+        }
+
         public ConfigRequirements(
             IReadOnlyList<string> input,
             IReadOnlyList<string> services,
