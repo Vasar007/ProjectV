@@ -12,7 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="Helpers\ContentTree.fs" />
     <Compile Include="ContentFinderTests.fs" />
+    <Compile Include="ContentScanTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

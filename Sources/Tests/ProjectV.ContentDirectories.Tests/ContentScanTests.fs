@@ -1,0 +1,134 @@
+module ProjectV.ContentDirectories.Tests.ContentScanTests
+
+open System
+open Xunit
+open Swensen.Unquote
+open ProjectV.ContentDirectories
+open ProjectV.ContentDirectories.ContentModels
+open ProjectV.ContentDirectories.Tests.Helpers
+
+
+let private scanTimeout = TimeSpan.FromSeconds 10.0
+
+let private findFilesAsync (tree: ContentTree) contentType =
+    task {
+        let! groups =
+            (ContentFinder.FindContentForDirAsync tree.SelectedPath contentType).WaitAsync(scanTimeout)
+
+        return groups.Values |> Seq.concat |> Seq.sort |> Seq.toList
+    }
+
+let private getPaths (tree: ContentTree) relativePaths =
+    relativePaths |> List.map tree.GetPath |> List.sort
+
+// The linked folders hold no movies. A scan that follows a cycle would list each one many times.
+[<Fact>]
+let ``Scan finds the files when a folder links to its parent`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/film.mkv")
+        tree.AddFolderLink("Selected/A/extras/loop", "Selected/A/extras")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected = getPaths tree [ "Selected/A/film.mkv" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Scan finds the files when two folders link to each other`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/film.mkv")
+        tree.AddFolderLink("Selected/A/extras/forward", "External/Extras")
+        tree.AddFolderLink("External/Extras/back", "Selected/A/extras")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected = getPaths tree [ "Selected/A/film.mkv" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Linked folder outside of the selected folder keeps its files`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("External/Movies/Classics/film.mkv")
+        tree.AddFolderLink("Selected/Linked", "External/Movies")
+        tree.AddFolderLink("Selected/A/nested", "External/Movies")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected =
+            getPaths tree [
+                "Selected/Linked/Classics/film.mkv"
+                "Selected/A/nested/Classics/film.mkv"
+            ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``File that a link reaches again is found once at its real path`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/real/film.mkv")
+        tree.AddFolderLink("Selected/A/alias", "Selected/A/real")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected = getPaths tree [ "Selected/A/real/film.mkv" ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Unreadable folder does not hide the files of other folders`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/film.mkv")
+        tree.AddFile("Selected/A/locked/private.mkv")
+        tree.AddFile("Selected/A/open/clip.mkv")
+        tree.AddFile("Selected/B/series.mkv")
+        tree.DenyListing("Selected/A/locked")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected =
+            getPaths tree [
+                "Selected/A/film.mkv"
+                "Selected/A/open/clip.mkv"
+                "Selected/B/series.mkv"
+            ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``File directly in the selected folder is found with the files of its subfolders`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/film.mkv")
+        tree.AddFile("Selected/A/clip.mkv")
+        tree.AddFile("Selected/A/B/series.mkv")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected =
+            getPaths tree [
+                "Selected/film.mkv"
+                "Selected/A/clip.mkv"
+                "Selected/A/B/series.mkv"
+            ]
+        test <@ actual = expected @>
+    }
+
+[<Fact>]
+let ``Hidden folder keeps its files`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/A/.hidden/film.mkv")
+        tree.HideFolder("Selected/A/.hidden")
+
+        let! actual = findFilesAsync tree ContentType.Movie
+
+        let expected = getPaths tree [ "Selected/A/.hidden/film.mkv" ]
+        test <@ actual = expected @>
+    }

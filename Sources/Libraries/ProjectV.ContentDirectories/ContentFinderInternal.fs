@@ -39,6 +39,13 @@ let private convertToReadOnlyList files =
     files
     |> EnumerableExtensions.ToReadOnlyList
 
+// A drive root has a path but no name.
+let private getGroupName (fileName: string) =
+    let directoryPath = Path.GetDirectoryName fileName
+    match Path.GetFileName directoryPath with
+        | ""   -> directoryPath
+        | name -> name
+
 let private transformGrouppedPairs (directoryName, files) =
     (directoryName, convertToReadOnlyList files)
 
@@ -72,7 +79,7 @@ let internal findContentAsync args =
                |> SeqEx.skipSafe pagingInfo.Offset
                |> Seq.truncate pagingInfo.Count
                // Step 3: grouping items by directory name.
-               |> Seq.groupBy (Path.GetDirectoryName >> Path.GetFileName)
+               |> Seq.groupBy getGroupName
                // Step 4: transforming items to result object.
                |> Seq.map transformGrouppedPairs
                |> readOnlyDict
