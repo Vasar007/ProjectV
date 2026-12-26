@@ -91,9 +91,48 @@ namespace ProjectV.DataPipeline.Tests
             fixture.Pipeline.OutputtersFlow.Results.Should().BeEmpty();
         }
 
+        [Fact]
+        public Task Execute_WhenTitlesArriveAfterAFailedSearch_EndsWithAnError()
+        {
+            return AssertFailedPipeline(FailureScenario.Search);
+        }
+
+        [Fact]
+        public Task Execute_WhenTitlesArriveAfterAFailedScore_EndsWithAnError()
+        {
+            return AssertFailedPipeline(FailureScenario.Score);
+        }
+
+        [Fact]
+        public Task Execute_WhenAnotherInputFailsBeforeTheTitlesArrive_EndsWithAnError()
+        {
+            return AssertFailedPipeline(FailureScenario.SecondInput);
+        }
+
+        [Fact]
+        public Task Execute_WhenAnotherScoreFailsBeforeTheRatingArrives_EndsWithAnError()
+        {
+            return AssertFailedPipeline(FailureScenario.SecondScore);
+        }
+
         #endregion
 
         #region Helper Methods
+
+        private static async Task AssertFailedPipeline(FailureScenario scenario)
+        {
+            // Arrange.
+            var fixture = new FailedSearchFixture(Timeout, scenario);
+
+            // Act.
+            var processing = fixture.Pipeline.Execute(First.Title);
+            await Task.WhenAny(processing).WaitAsync(Timeout);
+
+            // Assert.
+            fixture.Failed.Should().BeTrue();
+            fixture.SentLateData.Should().BeTrue();
+            processing.IsFaulted.Should().BeTrue();
+        }
 
         private static DataflowPipeline CreatePipelineWithAllArguments(
             InputtersFlow inputtersFlow,

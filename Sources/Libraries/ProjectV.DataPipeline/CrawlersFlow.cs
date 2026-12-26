@@ -26,19 +26,25 @@ namespace ProjectV.DataPipeline
 
 
         public CrawlersFlow(IEnumerable<Func<string, IAsyncEnumerable<BasicInfo>>> crawlers)
-            : base(DataflowOptions.Default)
+            : base(PipelineOptions.Default)
         {
             crawlers.ThrowIfNull(nameof(crawlers));
 
             _inputBroadcaster = new DataBroadcaster<string>(
-                filteredData => filteredData, DataflowOptions.Default
+                filteredData => filteredData, PipelineOptions.Default
             );
 
             _resultConsumer = new TransformBlock<BasicInfo, BasicInfo>(
                 crawlersData => crawlersData
-            ).ToDataflow(DataflowOptions.Default);
+            ).ToDataflow(PipelineOptions.Default);
 
             InitFlow(crawlers);
+        }
+
+        public override void Fault(Exception exception)
+        {
+            base.Fault(exception);
+            this.DiscardWaitingItems();
         }
 
         private void InitFlow(IEnumerable<Func<string, IAsyncEnumerable<BasicInfo>>> crawlers)
@@ -46,7 +52,7 @@ namespace ProjectV.DataPipeline
             var crawlerFlows = crawlers.Select(crawler =>
                 new TransformManyBlock<string, BasicInfo>(
                     entity => CollectResultsAsync(StartSearch(crawler, entity))
-                ).ToDataflow(DataflowOptions.Default)
+                ).ToDataflow(PipelineOptions.Default)
             );
 
             var hasCrawlers = false;

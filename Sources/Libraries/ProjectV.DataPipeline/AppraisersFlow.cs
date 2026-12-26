@@ -21,19 +21,25 @@ namespace ProjectV.DataPipeline
 
 
         public AppraisersFlow(IEnumerable<Funcotype> appraisers)
-            : base(DataflowOptions.Default)
+            : base(PipelineOptions.Default)
         {
             appraisers.ThrowIfNull(nameof(appraisers));
 
             _inputConsumer = new DataBroadcaster<BasicInfo>(
-                crawlersData => crawlersData, DataflowOptions.Default
+                crawlersData => crawlersData, PipelineOptions.Default
             );
 
             _resultConsumer = new TransformBlock<RatingDataContainer, RatingDataContainer>(
                 appraisedData => appraisedData
-            ).ToDataflow(DataflowOptions.Default);
+            ).ToDataflow(PipelineOptions.Default);
 
             InitFlow(appraisers);
+        }
+
+        public override void Fault(Exception exception)
+        {
+            base.Fault(exception);
+            this.DiscardWaitingItems();
         }
 
         private void InitFlow(IEnumerable<Funcotype> appraisers)
@@ -47,7 +53,7 @@ namespace ProjectV.DataPipeline
                     info => appraiser.DataType.IsInstanceOfType(info)
                         ? new[] { appraiser.Func(info) }
                         : Array.Empty<RatingDataContainer>()
-                ).ToDataflow(DataflowOptions.Default);
+                ).ToDataflow(PipelineOptions.Default);
 
                 _inputConsumer.LinkTo(appraiserFlow);
                 appraiserFlow.LinkTo(_resultConsumer);
