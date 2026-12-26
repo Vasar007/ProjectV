@@ -51,7 +51,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="145*" />
                 <RowDefinition Height="180*" />
-                <RowDefinition Height="220*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <ListBox Grid.Row="0"
@@ -101,13 +101,18 @@
                            FontStyle="Italic" />
                 <TextBlock Text="{Binding Path=ThingId, UpdateSourceTrigger=PropertyChanged}" />
 
-                <TextBlock Text="Average vote"
+                <TextBlock Text="Score"
+                           Margin="0 7 0 3"
+                           FontStyle="Italic" />
+                <TextBlock Text="{Binding Path=RatingValue, Mode=OneWay, StringFormat=N3}" />
+
+                <TextBlock Text="{Binding Path=VoteAverageLabel, Mode=OneWay}"
                            Margin="0 7 0 3"
                            FontStyle="Italic" />
                 <TextBlock Text="{Binding Path=VoteAverage, UpdateSourceTrigger=PropertyChanged,
                                   StringFormat=N3}" />
 
-                <TextBlock Text="Vote count"
+                <TextBlock Text="{Binding Path=VoteCountLabel, Mode=OneWay}"
                            Margin="0 7 0 3"
                            FontStyle="Italic" />
                 <TextBlock Text="{Binding Path=VoteCount, UpdateSourceTrigger=PropertyChanged}" />
