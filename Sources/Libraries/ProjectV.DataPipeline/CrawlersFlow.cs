@@ -54,16 +54,25 @@ namespace ProjectV.DataPipeline
 
         private static IPropagatorBlock<string, BasicInfo> CreateSearchBlock(CrawlerSearch crawler)
         {
-            var searches = new TransformManyBlock<string, BasicInfo>(
-                entity => CollectResultsAsync(StartSearch(crawler.Start, entity)),
-                new ExecutionDataflowBlockOptions { MaxDegreeOfParallelism = crawler.MaxParallelSearches }
-            );
-            if (crawler.AcceptResult is null) return searches;
+            Task<IEnumerable<BasicInfo>> SearchAsync(string entity)
+                => CollectResultsAsync(StartSearch(crawler.Start, entity));
 
-            // The search block emits results in input order. If two titles find the same movie,
-            // keep the first title even when its reply arrives last.
-            var distinct = new TransformManyBlock<BasicInfo, BasicInfo>(
-                movie => crawler.AcceptResult(movie) ? new[] { movie } : Array.Empty<BasicInfo>()
+            var options = new ExecutionDataflowBlockOptions
+            {
+                MaxDegreeOfParallelism = crawler.MaxParallelSearches
+            };
+            if (crawler.AcceptResult is null) return new TransformManyBlock<string, BasicInfo>(SearchAsync, options);
+
+            // With four workers, 32 slots let three workers finish about ten titles each while one waits.
+            // A larger window risks more wasted lookups if the slow search fails.
+            const int slotsPerWorker = 8;
+            // Keep a slot for each title, even a miss, until earlier searches finish.
+            options.BoundedCapacity = slotsPerWorker * crawler.MaxParallelSearches;
+            var searches = new TransformBlock<string, IEnumerable<BasicInfo>>(SearchAsync, options);
+
+            // Filter in input order so the first title keeps the movie even if its reply arrives last.
+            var distinct = new TransformManyBlock<IEnumerable<BasicInfo>, BasicInfo>(
+                movies => movies.Where(crawler.AcceptResult.Invoke).ToArray()
             );
             searches.LinkTo(distinct, new DataflowLinkOptions { PropagateCompletion = true });
             return DataflowBlock.Encapsulate(searches, distinct);

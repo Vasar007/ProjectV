@@ -22,6 +22,7 @@ namespace ProjectV.OmdbService.Tests.Helpers.Stubs.Omdb
             if (_searches is not null)
             {
                 title = await _searches.HoldAsync(title);
+                if (!_searches.ReturnMatches) return null;
             }
 
             return new OmdbMovieInfo(
