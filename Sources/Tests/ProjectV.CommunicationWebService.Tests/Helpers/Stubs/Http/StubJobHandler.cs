@@ -37,6 +37,15 @@ namespace ProjectV.CommunicationWebService.Tests.Helpers.Stubs.Http
             ReturnJson(status, new { Metadata = new { ResultStatus = result.ToString() } });
         }
 
+        public void ReturnJobAfter(TimeSpan delay, HttpStatusCode status, ServiceStatus result)
+        {
+            _responses.Enqueue(async token =>
+            {
+                await Task.Delay(delay, token);
+                return JsonResponse(status, new { Metadata = new { ResultStatus = result.ToString() } });
+            });
+        }
+
         public void ReturnError(HttpStatusCode status, string code, string message)
         {
             ReturnJson(status, new { ErrorCode = code, ErrorMessage = message });
