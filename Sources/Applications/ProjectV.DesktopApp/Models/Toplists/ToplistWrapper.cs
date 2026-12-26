@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Acolyte.Assertions;
 using Acolyte.Linq;
 
@@ -68,7 +69,7 @@ namespace ProjectV.DesktopApp.Models.Toplists
             }
 
             string toplistData = ToplistBase.Serialize(_toplist);
-            File.WriteAllText(toplistFilename, toplistData);
+            File.WriteAllText(toplistFilename, toplistData, Encoding.Unicode);
         }
     }
 }
