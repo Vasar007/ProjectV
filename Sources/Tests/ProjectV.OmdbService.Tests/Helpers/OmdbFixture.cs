@@ -62,7 +62,13 @@ namespace ProjectV.OmdbService.Tests.Helpers
 
         private static IRequestMatcher MovieRequest(string title)
         {
-            return Request.Create().UsingGet().WithPath("/").WithParam("t", title);
+            return Request.Create()
+                .UsingGet()
+                .WithPath("/")
+                .WithParam("t", title)
+                .WithParam("apikey", ApiKey)
+                .WithParam("plot", "short")
+                .WithParam("tomatoes", bool.FalseString);
         }
     }
 }

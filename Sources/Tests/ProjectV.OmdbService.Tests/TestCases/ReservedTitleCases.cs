@@ -14,6 +14,7 @@ namespace ProjectV.OmdbService.Tests.TestCases
             yield return "Ratchet & Clank";
             yield return "#Alive";
             yield return "Romeo + Juliet";
+            yield return "Literal%20Text";
         }
     }
 }
