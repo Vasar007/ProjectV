@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Text;
 using NLog.Config;
 using NLog.LayoutRenderers;
 using NLog.LayoutRenderers.Wrappers;
@@ -14,8 +13,6 @@ namespace NLog.Extension
     [ThreadAgnostic]
     public sealed class ReplaceNewLinesFormatWrapperLayoutRenderer : WrapperLayoutRendererBase
     {
-        private string _replacementString = " ";
-
         // Changed from
         // public string Replacement { get; set; }
         public Layout Replacement { get; set; }
@@ -28,24 +25,16 @@ namespace NLog.Extension
             Replacement = Layout.FromString(" ");
         }
 
-        // Override Append in order to render the replacement.
-        protected override void Append(StringBuilder builder, LogEventInfo logEvent)
+        // Several threads share this renderer, so keep the rendered replacement out of its fields.
+        protected override string Transform(LogEventInfo logEvent, string text)
         {
-            // Render...
-            _replacementString = Replacement.Render(logEvent);
-
-            // The base functionality of append is fine.
-            base.Append(builder, logEvent);
+            return text.Replace(Environment.NewLine, Replacement.Render(logEvent));
         }
 
-        // Called from base.Append().
+        // The base class requires this overload, but it calls the one with the event.
         protected override string Transform(string text)
         {
-            // Changed from
-            // return text.Replace(Environment.NewLine, Replacement);
-
-            // Now just put in the rendered replacement string.
-            return text.Replace(Environment.NewLine, _replacementString);
+            return text;
         }
     }
 }
