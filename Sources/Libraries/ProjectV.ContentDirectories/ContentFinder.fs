@@ -79,7 +79,7 @@ let private findContentForDirAsync (directoryName: string) contentType pagingInf
     directoryName.ThrowIfNull((nameof directoryName)) |> ignore
 
     let folders = getFolderSeq directoryName
-    let selectedTarget = Directory.ResolveLinkTarget(directoryName, true) |> Option.ofObj
+    let selectedTarget = DirectoryTree.tryGetSelectedTarget directoryName
     let (args: ContentModels.ContentFinderArguments) = {
         DirectorySeq = Seq.append (Seq.singleton directoryName) folders
         FileSeqGen = ContentModels.FileSeqGenerator.Async(getFileSeqAsync directoryName selectedTarget)

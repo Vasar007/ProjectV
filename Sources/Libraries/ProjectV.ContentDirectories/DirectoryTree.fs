@@ -23,6 +23,19 @@ let private findLinkTarget (directory: DirectoryInfo) (realPath: string) =
     else
         None
 
+// Resolving an alias is optional. A readable folder can have a parent that denies listing.
+let tryGetSelectedTarget (directoryName: string) =
+    let directory = DirectoryInfo(directoryName)
+    if isNull directory.Parent then
+        None
+    else
+        try
+            findLinkTarget directory directory.FullName
+            |> Option.filter (fun target -> target.Exists)
+        with
+            | :? IOException
+            | :? UnauthorizedAccessException -> None
+
 let readOrSkip exceptionHandler (directoryName: string) (read: string -> seq<'Entry>) =
     try
         read directoryName |> Seq.toList

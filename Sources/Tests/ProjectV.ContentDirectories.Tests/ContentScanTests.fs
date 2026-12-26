@@ -148,3 +148,16 @@ let ``Links back to a selected folder alias and its child do not repeat movies``
         let expected = getPaths tree [ "Alias/root.mkv"; "Alias/A/film.mkv" ]
         test <@ actual = expected @>
     }
+
+[<Fact>]
+let ``A readable selected folder does not need permission to list its parent`` () =
+    task {
+        use tree = new ContentTree()
+        tree.AddFile("Selected/Movies/film.mkv")
+        tree.DenyListing("Selected")
+
+        let! groups =
+            (ContentFinder.FindContentForDirAsync (tree.GetPath "Selected/Movies") ContentType.Movie).WaitAsync(scanTimeout)
+        let actual = groups.Values |> Seq.concat |> Seq.toList
+        test <@ actual = [ tree.GetPath "Selected/Movies/film.mkv" ] @>
+    }

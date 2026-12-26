@@ -52,7 +52,8 @@ type ContentTree() =
             File.SetUnixFileMode(
                 path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite ||| UnixFileMode.UserExecute)
         else
-            File.SetUnixFileMode(path, UnixFileMode.None)
+            // Deny listing but allow access to a known child, as on Windows.
+            File.SetUnixFileMode(path, UnixFileMode.UserExecute)
 
     let canList (path: string) =
         try
