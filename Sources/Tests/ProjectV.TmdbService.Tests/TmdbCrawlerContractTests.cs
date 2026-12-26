@@ -1,9 +1,12 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Acolyte.Linq;
 using AwesomeAssertions;
 using ProjectV.ContractTests;
+using ProjectV.Models.Internal;
 using ProjectV.TmdbService.Tests.Helpers;
+using ProjectV.TmdbService.Tests.Helpers.Stubs.Tmdb;
 using Xunit;
 
 namespace ProjectV.TmdbService.Tests
@@ -42,6 +45,89 @@ namespace ProjectV.TmdbService.Tests
             first.Should().ContainSingle().Which.Title.Should().Be(title);
             duplicate.Should().BeEmpty();
             next.Should().ContainSingle().Which.Title.Should().Be(title);
+        }
+
+        [Fact]
+        public async Task GetResponse_FailedConfigurationRequest_ReturnsTheMovieAndTriesAgainInTheNextCrawler()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            using var provider = TmdbCrawlerFixture.WithoutConfiguration(title, "search-movie-success.json");
+
+            // Act.
+            var first = await provider.Crawler.GetResponse(title, false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+            await provider.Crawler.GetResponse(title, false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+            bool hasValueAfterFailure = TmdbServiceConfiguration.HasValue;
+            provider.AddConfiguration();
+            var next = await provider.NextCrawler.GetResponse(title, false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(404, 200, 200, 200, 200);
+            provider.Server.Paths.Count(path => path == "/3/configuration").Should().Be(2);
+            first.Should().ContainSingle().Which.Title.Should().Be(title);
+            hasValueAfterFailure.Should().BeFalse();
+            next.Should().ContainSingle().Which.Title.Should().Be(title);
+            TmdbServiceConfiguration.Configuration.SecureBaseUrl.Should().Be("https://image.example.test/t/p/");
+        }
+
+        [Fact]
+        public async Task GetResponse_ConfigurationTimeout_ReturnsTheMovie()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            var timeout = new TaskCanceledException("The request timed out.", new TimeoutException());
+            using var configuration = new TmdbConfigurationScope();
+            using var crawler = TmdbCrawlerFactory.Create(new StubTmdbClient(timeout));
+
+            // Act.
+            var movies = await crawler.GetResponse(title, false).AsEnumerableAsync();
+
+            // Assert.
+            movies.Should().ContainSingle().Which.Title.Should().Be(title);
+        }
+
+        [Fact]
+        public async Task GetResponse_CanceledConfigurationRequest_PropagatesCancellation()
+        {
+            // Arrange.
+            using var configuration = new TmdbConfigurationScope();
+            using var crawler = TmdbCrawlerFactory.Create(new StubTmdbClient(new TaskCanceledException()));
+
+            // Act.
+            var search = () => crawler.GetResponse("Synthetic Movie", false).AsEnumerableAsync();
+
+            // Assert.
+            await search.Should().ThrowAsync<OperationCanceledException>();
+        }
+
+        [Fact]
+        public async Task GetResponse_AfterSharedConfigurationIsCanceled_RetriesOnTheSameCrawler()
+        {
+            // Arrange.
+            const string title = "Synthetic Movie";
+            var pending = new TaskCompletionSource<TmdbServiceConfigurationInfo>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var client = new StubTmdbClient { FirstConfiguration = pending.Task };
+            using var configuration = new TmdbConfigurationScope();
+            using var crawler = TmdbCrawlerFactory.Create(client);
+
+            // Act.
+            var first = crawler.GetResponse(title, false).AsEnumerableAsync();
+            var second = crawler.GetResponse(title, false).AsEnumerableAsync();
+            pending.SetCanceled();
+
+            // Assert.
+            var waitForFirst = () => first.WaitAsync(ContractServer.Timeout);
+            var waitForSecond = () => second.WaitAsync(ContractServer.Timeout);
+            await waitForFirst.Should().ThrowAsync<OperationCanceledException>();
+            await waitForSecond.Should().ThrowAsync<OperationCanceledException>();
+            client.ConfigurationRequests.Should().Be(1);
+
+            var movies = await crawler.GetResponse(title, false).AsEnumerableAsync().WaitAsync(ContractServer.Timeout);
+            movies.Should().ContainSingle().Which.Title.Should().Be(title);
+            client.ConfigurationRequests.Should().Be(2);
+            TmdbServiceConfiguration.HasValue.Should().BeTrue();
         }
 
         #endregion

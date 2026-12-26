@@ -39,10 +39,12 @@ namespace ProjectV.TmdbService.Tests.Helpers
 
         internal static ContractServer StartConfigurationServer()
         {
-            return ContractServer.Start(
-                Request.Create().UsingGet().WithPath("/3/configuration"),
-                "configuration-success.json"
-            );
+            return ContractServer.Start(Configuration(), "configuration-success.json");
+        }
+
+        internal static IRequestMatcher Configuration()
+        {
+            return Request.Create().UsingGet().WithPath("/3/configuration");
         }
 
         internal static IRequestMatcher Search(string title, int? page = null, int? year = null)

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Reflection;
 using ProjectV.ContractTests;
 using ProjectV.Crawlers.Movie.Tmdb;
 
@@ -7,38 +6,43 @@ namespace ProjectV.TmdbService.Tests.Helpers
 {
     internal sealed class TmdbCrawlerFixture : IDisposable
     {
-        private static readonly FieldInfo ConfigurationField = typeof(TmdbServiceConfiguration).GetField(
-            "_configuration",
-            BindingFlags.Static | BindingFlags.NonPublic
-        ) ?? throw new MissingFieldException(nameof(TmdbServiceConfiguration), "_configuration");
-
-        private static readonly FieldInfo ClientField = typeof(TmdbCrawler).GetField(
-            "_tmdbClient",
-            BindingFlags.Instance | BindingFlags.NonPublic
-        ) ?? throw new MissingFieldException(nameof(TmdbCrawler), "_tmdbClient");
-
-        private readonly object? _previousConfiguration = ConfigurationField.GetValue(null);
+        private readonly TmdbConfigurationScope _configuration = new();
 
         public ContractServer Server { get; }
         public TmdbCrawler Crawler { get; }
         public TmdbCrawler NextCrawler { get; }
 
         public TmdbCrawlerFixture(string title, string partialTitle, string sharedResponse)
+            : this(TmdbFixture.StartConfigurationServer(), title, partialTitle, sharedResponse)
         {
-            Server = TmdbFixture.StartConfigurationServer();
+        }
+
+        private TmdbCrawlerFixture(ContractServer server, string title, string partialTitle, string sharedResponse)
+        {
+            Server = server;
             try
             {
-                ConfigurationField.SetValue(null, null);
                 Server.AddResponse(TmdbFixture.Search(title), sharedResponse);
                 Server.AddResponse(TmdbFixture.Search(partialTitle), sharedResponse);
-                Crawler = CreateCrawler();
-                NextCrawler = CreateCrawler();
+                Crawler = TmdbCrawlerFactory.Create(TmdbFixture.CreateClient(Server));
+                NextCrawler = TmdbCrawlerFactory.Create(TmdbFixture.CreateClient(Server));
             }
             catch
             {
                 Dispose();
                 throw;
             }
+        }
+
+        public static TmdbCrawlerFixture WithoutConfiguration(string title, string response)
+        {
+            var server = ContractServer.Start(TmdbFixture.Search(title), response);
+            return new TmdbCrawlerFixture(server, title, title, response);
+        }
+
+        public void AddConfiguration()
+        {
+            Server.AddResponse(TmdbFixture.Configuration(), "configuration-success.json");
         }
 
         public int SearchesFor(string title)
@@ -48,46 +52,11 @@ namespace ProjectV.TmdbService.Tests.Helpers
 
         public void Dispose()
         {
+            using (_configuration)
             using (Server)
+            using (Crawler)
             {
-                try
-                {
-                    using (Crawler)
-                    {
-                        NextCrawler?.Dispose();
-                    }
-                }
-                finally
-                {
-                    ConfigurationField.SetValue(null, _previousConfiguration);
-                }
-            }
-        }
-
-        private TmdbCrawler CreateCrawler()
-        {
-            // The crawler exposes no base URL. Replace the client before its first request.
-            var crawler = new TmdbCrawler(TmdbFixture.ApiKey, maxRetryCount: 0);
-            try
-            {
-                var original = (ITmdbClient) ClientField.GetValue(crawler)!;
-                var local = TmdbFixture.CreateClient(Server);
-                try
-                {
-                    ClientField.SetValue(crawler, local);
-                }
-                catch
-                {
-                    local.Dispose();
-                    throw;
-                }
-                original.Dispose();
-                return crawler;
-            }
-            catch
-            {
-                crawler.Dispose();
-                throw;
+                NextCrawler?.Dispose();
             }
         }
     }

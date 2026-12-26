@@ -34,6 +34,13 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         /// </summary>
         private readonly HashSet<BasicInfo> _searchResults;
 
+        private readonly object _syncRoot = new();
+
+        /// <summary>
+        /// Searches share one configuration request until it is canceled.
+        /// </summary>
+        private Task? _configurationLoad;
+
         #region ITagable Implementation
 
         /// <inheritdoc />
@@ -75,9 +82,18 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         {
             if (!TmdbServiceConfiguration.HasValue)
             {
-                TmdbServiceConfiguration.SetServiceConfigurationOnce(
-                    await GetServiceConfiguration(outputResults)
-                );
+                Task configurationLoad;
+                lock (_syncRoot)
+                {
+                    if (_configurationLoad is null or { IsCanceled: true })
+                    {
+                        _configurationLoad = TryLoadServiceConfiguration(outputResults);
+                    }
+
+                    configurationLoad = _configurationLoad;
+                }
+
+                await configurationLoad;
             }
 
             TmdbSearchContainer? response = await _tmdbClient.TrySearchMovieAsync(entityName);
@@ -128,6 +144,26 @@ namespace ProjectV.Crawlers.Movie.Tmdb
         }
 
         #endregion
+
+        /// <summary>
+        /// Loads the service configuration. The search works without it, so a failed request does
+        /// not stop the crawler, and the next crawler tries again.
+        /// </summary>
+        /// <param name="outputResults">Flag to define need to output.</param>
+        private async Task TryLoadServiceConfiguration(bool outputResults)
+        {
+            try
+            {
+                TmdbServiceConfiguration.SetServiceConfigurationOnce(
+                    await GetServiceConfiguration(outputResults)
+                );
+            }
+            // HttpClient reports its own timeout as a cancellation.
+            catch (Exception ex) when (ex is not OperationCanceledException || ex.InnerException is TimeoutException)
+            {
+                _logger.Warn(ex, "Cannot get TMDb configuration. The search continues without it.");
+            }
+        }
 
         /// <summary>
         /// Gets service configuration.
