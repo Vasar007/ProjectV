@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,6 +46,29 @@ namespace ProjectV.SteamService.Tests.Helpers
                 Server.Dispose();
                 throw;
             }
+        }
+
+        public static SteamDetailsFixture WithAge(int appId, string? age)
+        {
+            return FromPaidGame(appId, data => data["required_age"] = age);
+        }
+
+        public static SteamDetailsFixture WithInvalidGenres(int appId)
+        {
+            return FromPaidGame(appId, data => data["genres"] = 5);
+        }
+
+        public static SteamDetailsFixture WithInvalidReply(int appId, string body)
+        {
+            var request = DetailsRequest(appId, "US", SteamResponseLanguage.English);
+            return new SteamDetailsFixture(ContractServer.StartWithJson(request, body));
+        }
+
+        public static SteamDetailsFixture WithUnavailableStore(int appId, SteamResponseLanguage language)
+        {
+            var request = DetailsRequest(appId, "US", language);
+            const string page = "<html>Unavailable</html>";
+            return new SteamDetailsFixture(ContractServer.StartWithJson(request, page, HttpStatusCode.ServiceUnavailable));
         }
 
         public static SteamDetailsFixture WithPrice(int appId, int cents)
