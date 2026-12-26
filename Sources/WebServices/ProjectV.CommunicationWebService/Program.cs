@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Acolyte.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using ProjectV.Logging;
@@ -15,7 +16,7 @@ namespace ProjectV.CommunicationWebService
             LoggerFactory.CreateLoggerFor(typeof(Program));
 
 
-        private static async Task Main(string[] args)
+        private static async Task<int> Main(string[] args)
         {
             try
             {
@@ -29,10 +30,13 @@ namespace ProjectV.CommunicationWebService
                 // Run the host, and start accepting requests.
                 // There's an async overload, so we may as well use it.
                 await host.RunAsync();
+
+                return ExitCodes.Success;
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, $"Exception occurred in {nameof(Main)} method.");
+                return ExitCodes.Fail;
             }
             finally
             {
