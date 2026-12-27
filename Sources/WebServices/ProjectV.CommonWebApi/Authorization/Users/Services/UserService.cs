@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Acolyte.Assertions;
 using Microsoft.Extensions.Options;
@@ -17,6 +18,8 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
 {
     public sealed class UserService : IUserService
     {
+        // All gateway requests share this service. Keep hashing outside the lock.
+        private readonly SemaphoreSlim _signupLock = new(1, 1);
         private readonly UserServiceOptions _userServiceOptions;
         private readonly ITokenService _tokenService;
         private readonly IPasswordManager _passwordManager;
@@ -58,12 +61,7 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
 
             if (existingUser is not null)
             {
-                return new SignupResponse
-                {
-                    Success = false,
-                    ErrorMessage = ResponseErrorMessages.UserNameTaken,
-                    ErrorCode = ResponseErrorCodes.UserNameTaken,
-                };
+                return CreateUserNameTakenResponse();
             }
 
             var password = Password.Wrap(signupRequest.Password);
@@ -92,7 +90,12 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
             var userName = UserName.Wrap(signupRequest.UserName);
             UserInfo user = CreateUser(userName, password, signupRequest.Timestamp);
 
-            int addCounter = await _userInfoService.AddAsync(user);
+            int? addCounter = await AddUserWithFreeNameAsync(user);
+
+            if (addCounter is null)
+            {
+                return CreateUserNameTakenResponse();
+            }
 
             if (addCounter >= 0)
             {
@@ -215,6 +218,38 @@ namespace ProjectV.CommonWebApi.Authorization.Users.Services
             }
 
             throw new InvalidOperationException("Failed to save system user.");
+        }
+
+        /// <summary>
+        /// Adds the user, or returns <see langword="null" /> if another sign-up took the name first.
+        /// </summary>
+        private async Task<int?> AddUserWithFreeNameAsync(UserInfo user)
+        {
+            await _signupLock.WaitAsync();
+            try
+            {
+                UserInfo? existingUser = await _userInfoService.FindByUserNameAsync(user.UserName);
+                if (existingUser is not null)
+                {
+                    return null;
+                }
+
+                return await _userInfoService.AddAsync(user);
+            }
+            finally
+            {
+                _signupLock.Release();
+            }
+        }
+
+        private static SignupResponse CreateUserNameTakenResponse()
+        {
+            return new SignupResponse
+            {
+                Success = false,
+                ErrorMessage = ResponseErrorMessages.UserNameTaken,
+                ErrorCode = ResponseErrorCodes.UserNameTaken,
+            };
         }
 
         private UserInfo CreateUser(UserName userName, Password password, DateTime timestamp)
