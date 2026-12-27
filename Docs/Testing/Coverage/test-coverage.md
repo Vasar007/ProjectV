@@ -37,8 +37,8 @@ values. An accepted save returns `Ok`. A rejected save returns
 returns `Error` without saving.
 
 The [pipeline] tests cover jobs with no search results and jobs without
-output actions. In the latter case the caller can still read both
-ratings after the job finishes.
+output actions. In the second case the job finishes and the caller can
+still read the ratings.
 
 ## Infrastructure
 
@@ -47,8 +47,8 @@ ratings after the job finishes.
 | [Service clients]          | Login and retries after temporary failures    |
 | [Database]                 | Storage and lookup of jobs, users and tokens  |
 | [TMDb], [OMDb] and [Steam] | Provider requests and response handling       |
-| [Web scenarios]            | Access, job requests and Telegram updates      |
-| [Logging]                  | Log setup and overlapping stack traces        |
+| [Web scenarios]            | Access, job requests and Telegram updates     |
+| [Logging]                  | Log setup and prefixes for overlapping events |
 
 The database integration tests use PostgreSQL in Docker. They do not
 apply migrations. The provider tests use [local responses], so they

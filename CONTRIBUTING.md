@@ -79,6 +79,8 @@ for published versions.
 Run these commands from the repository root in an isolated test environment.
 Some tests load application options. The [options parser](Sources/Libraries/ProjectV.Configuration/EnvironmentVariablesParser.cs)
 reads the user environment on Windows and the process environment on Linux.
+On Windows, a value set only in the terminal does not override the user
+setting.
 
 ```shell
 # Restore NuGet packages
