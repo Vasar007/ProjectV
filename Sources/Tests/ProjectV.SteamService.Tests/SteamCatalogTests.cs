@@ -355,7 +355,7 @@ namespace ProjectV.SteamService.Tests
 
         private static void AssertRequest(HttpRequestMessage request, int? cursor = null)
         {
-            const string gamesOnly = "?include_games=true&include_dlc=false&include_software=false" +
+            const string gamesOnly = "?max_results=50000&include_games=true&include_dlc=false&include_software=false" +
                                      "&include_videos=false&include_hardware=false";
             request.Method.Should().Be(HttpMethod.Get);
             request.Headers.GetValues(KeyHeader).Should().Equal(ApiKey);

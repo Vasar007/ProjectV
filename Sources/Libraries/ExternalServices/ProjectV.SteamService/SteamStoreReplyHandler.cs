@@ -26,7 +26,7 @@ namespace ProjectV.SteamService
 
             try
             {
-                // The SDK reads the same buffered content as text after this check.
+                // The SDK reads the same buffered content after this check.
                 await response.Content.LoadIntoBufferAsync(cancellationToken);
                 await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
                 using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);

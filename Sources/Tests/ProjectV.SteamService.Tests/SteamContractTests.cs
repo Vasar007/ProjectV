@@ -109,11 +109,28 @@ namespace ProjectV.SteamService.Tests
         }
 
         [Theory]
-        [ClassData(typeof(UnsupportedAgeCases))]
-        public async Task TryGetSteamAppAsync_UnsupportedAge_SkipsTheGame(TestCase<UnsupportedAge> testCase)
+        [ClassData(typeof(SteamAgeCases))]
+        public async Task TryGetSteamAppAsync_AgeAsText_ReturnsTheNumber(TestCase<SteamAge> testCase)
         {
             // Arrange.
             using var provider = SteamDetailsFixture.WithAge(GameId, testCase.Value.Age);
+
+            // Act.
+            var game = await provider.Client.TryGetSteamAppAsync(
+                GameId, SteamCountryCode.USA, SteamResponseLanguage.English, provider.Token
+            );
+
+            // Assert.
+            provider.Server.StatusCodes.Should().Equal(200);
+            game.Should().NotBeNull();
+            game!.RequiredAge.Should().Be(testCase.Value.ExpectedAge);
+        }
+
+        [Fact]
+        public async Task TryGetSteamAppAsync_AgeWithoutANumber_SkipsTheGame()
+        {
+            // Arrange.
+            using var provider = SteamDetailsFixture.WithAge(GameId, "MA 15+");
 
             // Act.
             var game = await provider.Client.TryGetSteamAppAsync(
