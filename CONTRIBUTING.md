@@ -76,7 +76,9 @@ for published versions.
 
 ## Build and Test Commands
 
-All commands are run from the **repo root** (the directory containing this file):
+Run these commands from the repository root in an isolated test environment.
+Some tests load application options. The [options parser](Sources/Libraries/ProjectV.Configuration/EnvironmentVariablesParser.cs)
+reads the user environment on Windows and the process environment on Linux.
 
 ```shell
 # Restore NuGet packages
@@ -89,17 +91,26 @@ dotnet build Sources/ProjectV.sln --configuration Release --no-restore
 dotnet restore Sources/ProjectV.Desktop.sln
 dotnet build Sources/ProjectV.Desktop.sln --configuration Release --no-restore
 
-# Run all C# tests
+# Run all C# and F# tests. The PostgreSQL tests need Docker with Linux containers.
 dotnet test Sources/ProjectV.sln --configuration Release --no-build
 
-# Run F# tests after the solution build (the solution test run does not find them)
+# Without Docker, run the other tests in both languages.
+dotnet test Sources/ProjectV.sln --configuration Release --no-build --filter "RequiresDocker!=true"
+
+# Run just the F# tests after the solution build
 dotnet test Sources/Tests/ProjectV.ContentDirectories.Tests/ProjectV.ContentDirectories.Tests.fsproj --configuration Release --no-build -p:Platform=x64
 
 # Check code style (must produce no changes; mirrors the CI gate)
 dotnet format Sources/ProjectV.sln --severity warn --verify-no-changes
 ```
 
-Build and test through a solution. The project references use `$(SolutionDir)`, and only a solution build sets it.
+Build the solution first. The project references use `$(SolutionDir)`,
+which the solution build sets. The F# command above runs just the
+directory tests from that build.
+
+See the [test map](Docs/Testing/Coverage/test-coverage.md) for individual
+suites and the [scenario guide](Docs/Testing/Scenarios/projectv-scenario-tests-overview.md)
+for test filters.
 
 **SDK requirement:** .NET 10 SDK is required locally. The WPF DesktopApp (`ProjectV.Desktop.sln`) requires Windows.
 
