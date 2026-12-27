@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,10 +30,7 @@ namespace ProjectV.SteamService
 
 
         public SteamApiClient(string apiKey)
-            : this(apiKey, static _ => (
-                new HttpClientHandler(),
-                new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
-            ))
+            : this(apiKey, static config => (CreateStoreHandler(config), CreateCatalogHandler(config)))
         {
         }
 
@@ -59,6 +57,24 @@ namespace ProjectV.SteamService
                 catalog.Dispose();
                 throw;
             }
+        }
+
+        private static SocketsHttpHandler CreateStoreHandler(SteamApiConfig config)
+        {
+            // The SDK applies these two settings only to its own handlers.
+            return new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                PooledConnectionLifetime = config.ConnectionLifetime,
+            };
+        }
+
+        private static SocketsHttpHandler CreateCatalogHandler(SteamApiConfig config)
+        {
+            var handler = CreateStoreHandler(config);
+            handler.AllowAutoRedirect = false;
+            handler.UseCookies = false;
+            return handler;
         }
 
         public async Task<SteamBriefInfoContainer> GetAppListAsync(
@@ -112,15 +128,14 @@ namespace ProjectV.SteamService
 
         private static bool IsUnavailableGame(Exception error, int appId)
         {
-            // The SDK expects an integer age and a complete price. Other errors can mean a broken reply.
+            // The SDK expects a numeric age and a complete price. Other errors can mean a broken reply.
             string data = appId.ToString(CultureInfo.InvariantCulture) + ".data.";
             return error switch
             {
                 SteamApiBadRequestException => true,
-                JsonReaderException reader => reader.Path == data + "required_age",
-                // A reply cut after the age has the same path but no conversion error.
-                JsonSerializationException json => json.Path == data + "price_overview" ||
-                    (json.Path == data + "required_age" && json.InnerException is InvalidCastException),
+                // The SDK sets no path for an age or a price that is not a number.
+                JsonSerializationException json => string.IsNullOrEmpty(json.Path) ||
+                    json.Path == data + "price_overview" || json.Path == data + "required_age",
                 _ => false,
             };
         }
