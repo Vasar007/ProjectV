@@ -12,10 +12,11 @@ expected results, open the linked tests.
 | ------------------- | ----------------------------------------------- |
 | [Ratings]           | Provider scores, normalization and rating rules |
 | [Models] and [JSON] | Identifiers, equality and JSON serialization    |
-| [Media directories] | Invalid paths and unsupported content types     |
+| [Media directories] | Folder scans, page boundaries and invalid paths |
 
-The F# tests cover invalid input. They leave successful directory scans
-and [activity policies] outside their scope.
+The F# tests cover files in the selected folder and its subfolders.
+They also check link cycles and pages that span two file extensions.
+They do not cover [activity policies].
 
 ## Application
 
@@ -26,16 +27,18 @@ and [activity policies] outside their scope.
 | [Jobs]                 | Scheduling inputs and validation                  |
 | [Input]                | Reading titles and choosing sources               |
 | [Search]               | Sending queries and reporting provider failures   |
-| [Pipeline]             | Delivering ratings and handling an empty search   |
+| [Pipeline]             | Job completion with and without output actions    |
 | [Output]               | Grouping, sorting and saving results              |
 
 The [shell jobs] use `Shell.Run` with one crawler and in-memory output.
 The tests compare the movie and score at the destination with the expected
 values. An accepted save returns `Ok`. A rejected save returns
-`OutputUnsaved`. If the crawler fails, the shell returns `Error` without
-saving.
+`OutputUnsaved`. If the crawler fails or cancels the search, the shell
+returns `Error` without saving.
 
-[Issue 344] tracks completion after the input flow rejects a title.
+The [pipeline] tests cover jobs with no search results and jobs without
+output actions. In the second case the job finishes and the caller can
+still read the ratings.
 
 ## Infrastructure
 
@@ -44,8 +47,8 @@ saving.
 | [Service clients]          | Login and retries after temporary failures    |
 | [Database]                 | Storage and lookup of jobs, users and tokens  |
 | [TMDb], [OMDb] and [Steam] | Provider requests and response handling       |
-| [Web scenarios]            | Access control and Telegram message delivery  |
-| [Logging]                  | Loading the application logging configuration |
+| [Web scenarios]            | Access, job requests and Telegram updates     |
+| [Logging]                  | Log setup and prefixes for overlapping events |
 
 The database integration tests use PostgreSQL in Docker. They do not
 apply migrations. The provider tests use [local responses], so they
@@ -71,7 +74,6 @@ coverage exclusions.
 [Search]: ../../../Sources/Tests/ProjectV.Crawlers.Tests
 [Pipeline]: ../../../Sources/Tests/ProjectV.DataPipeline.Tests
 [Output]: ../../../Sources/Tests/ProjectV.OutputProcessing.Tests
-[Issue 344]: https://github.com/Vasar007/ProjectV/issues/344
 [Service clients]: ../../../Sources/Tests/ProjectV.Core.Tests/Net
 [Database]: ../../../Sources/Tests/ProjectV.DataAccessLayer.Tests
 [TMDb]: ../../../Sources/Tests/ProjectV.TmdbService.Tests
@@ -80,7 +82,7 @@ coverage exclusions.
 [local responses]: ../../../Sources/Tests/Fixtures
 [Web scenarios]: ../Scenarios/projectv-scenario-tests-overview.md
 [Logging]: ../../../Sources/Tests/ProjectV.Core.Tests/Logging
-[build and test commands]: ../../../AGENTS.md#build--test
+[build and test commands]: ../../../CONTRIBUTING.md#build-and-test-commands
 [coverage report]: ../../../README.md#test-coverage
 [build workflow]: ../../../.github/workflows/build.yml
 [collector]: ../../../Sources/Tests/coverlet.runsettings
