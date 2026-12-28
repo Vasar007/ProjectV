@@ -40,10 +40,8 @@ dotnet build   Sources/ProjectV.Desktop.sln --configuration Release --no-restore
 
 ## Branch & PR Model
 
-- `master` — the only permanent branch. Each phase also has a long-lived `phase-NN/<short-name>` branch until it merges.
-- Phase work (Phase 2 onward) goes into its phase branch. At phase end, the phase branch reaches `master` through a normal pull request. Single PRs outside a phase (docs, fixes, dependency bumps) target `master`. See `CONTRIBUTING.md`.
-- `develop` was retired with Phase 1 (`v0.9.7`).
-- For a single PR, branch from `master`. Every PR follows the PR template at `.github/pull_request_template.md` — it requires linking an issue and a `Testing` section.
+- Branch from `master`. Prefix your branch name with your own GitHub username (`<username>/`) and target `master`. See [Contributing](CONTRIBUTING.md#workflow).
+- Follow the PR template at `.github/pull_request_template.md`. Link an issue and fill in the `Testing` section.
 
 ## Skills That Apply Here
 
