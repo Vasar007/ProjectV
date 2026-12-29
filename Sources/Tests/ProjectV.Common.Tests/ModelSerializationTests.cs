@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using ProjectV.Common.Tests.TestCases;
 using ProjectV.Json;
 using ProjectV.Models.Data;
+using ProjectV.Models.Internal;
 using ProjectV.Tests.Cases;
 using Xunit;
 
@@ -90,6 +91,31 @@ namespace ProjectV.Common.Tests
             omdb.Metascore.Should().Be(expected[1].Value<int>("Metascore"));
             omdb.GenreIds.Should().Equal(expected[1]["GenreIds"]!.Values<string>());
             steam.Price.Should().Be(expected[2].Value<decimal>("Price"));
+        }
+
+        [Fact]
+        public void RatingDataContainer_ProviderRecords_KeepTheirTypesAndFields()
+        {
+            // Arrange.
+            const string json = """
+                [
+                  { "DataHandler": { "Kind": "TmdbMovieInfo", "PosterPath": "/arrival.jpg" }, "RatingValue": 8.5 },
+                  { "DataHandler": { "Kind": "OmdbMovieInfo", "Metascore": 81 }, "RatingValue": 7.5 },
+                  { "DataHandler": { "Kind": "SteamGameInfo", "Price": 9.75 }, "RatingValue": 6.5 },
+                  { "DataHandler": { "Kind": "BasicInfo", "Title": "Solaris" }, "RatingValue": 5.5 }
+                ]
+                """;
+
+            // Act.
+            var ratings = JsonConvert.DeserializeObject<RatingDataContainer[]>(json, JsonHelper.DefaultSerializerSettings);
+
+            // Assert.
+            ratings.Should().NotBeNull().And.HaveCount(4);
+            using var scope = new AssertionScope();
+            ratings![0].DataHandler.Should().BeOfType<TmdbMovieInfo>().Which.PosterPath.Should().Be("/arrival.jpg");
+            ratings[1].DataHandler.Should().BeOfType<OmdbMovieInfo>().Which.Metascore.Should().Be(81);
+            ratings[2].DataHandler.Should().BeOfType<SteamGameInfo>().Which.Price.Should().Be(9.75m);
+            ratings[3].DataHandler.Should().BeOfType<BasicInfo>().Which.Title.Should().Be("Solaris");
         }
 
         #endregion
