@@ -2,11 +2,15 @@
 version: 2
 
 updates:
-  # One pull request for each NuGet package.
+  # One pull request for each NuGet package. The Google packages need each other, so they share one.
   - package-ecosystem: "nuget"
     directory: "/Sources"
     schedule:
       interval: "monthly"
+    groups:
+      google-apis:
+        patterns:
+          - "Google.Apis*"
     commit-message:
       prefix: "chore(deps)"
     labels:

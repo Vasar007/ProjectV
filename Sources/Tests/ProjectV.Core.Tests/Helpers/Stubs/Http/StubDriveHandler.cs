@@ -12,7 +12,9 @@ namespace ProjectV.Core.Tests.Helpers.Stubs.Http
 {
     internal sealed class StubDriveHandler : HttpMessageHandler, Google.Apis.Http.IHttpClientFactory
     {
-        private static readonly Uri UploadUri = new("https://drive.invalid/session");
+        // The client rejects a session on another origin than the first request.
+        private static readonly Uri UploadUri =
+            new("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=session");
 
         private string? _firstPage;
         private string _listing = """{"files":[]}""";
