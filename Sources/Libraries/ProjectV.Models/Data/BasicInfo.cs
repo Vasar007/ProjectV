@@ -1,4 +1,5 @@
 ﻿using System;
+using JsonSubTypes;
 using Newtonsoft.Json;
 
 namespace ProjectV.Models.Data
@@ -10,6 +11,10 @@ namespace ProjectV.Models.Data
     /// ATTENTION! Be careful with naming of parameters! They must match the values received in 
     /// JSON.
     /// </remarks>
+    [JsonConverter(typeof(JsonSubtypes), nameof(Kind))]
+    [JsonSubtypes.KnownSubType(typeof(TmdbMovieInfo), nameof(TmdbMovieInfo))]
+    [JsonSubtypes.KnownSubType(typeof(OmdbMovieInfo), nameof(OmdbMovieInfo))]
+    [JsonSubtypes.KnownSubType(typeof(SteamGameInfo), nameof(SteamGameInfo))]
     public class BasicInfo : IDataType, IEquatable<BasicInfo>
     {
         /// <summary>
